@@ -26,6 +26,7 @@ import { DepositDialog } from "./DepositDialog"
 import { PhoneIcon, SearchIcon, Tag } from "./ui"
 import { AskHost } from "./ask"
 import { displayName, eventParts, LEAD_STATUS_LABELS, LEAD_TAG_CLASS, leadUnreplied, md, prettyPhone, relativeTime, stageOf, STAGE_TAG_CLASS, type LeadRow } from "./helpers"
+import { leadSlot, wantsLeadFetch, type FetchedLead } from "./lead-slot"
 
 // ============================================================
 // 工作台 · one shell, four tabs (看板 · 线索 · 订单 · 日历) + 设置
@@ -176,7 +177,46 @@ export default function Workbench() {
     window.location.replace("/admin/login")
   }, [clearKey])
 
-  const lead = leadId ? data.leads.find((l) => l.id === leadId) ?? null : null
+  // ?lead=<id> for a lead older than the newest 300 the list holds (an SMS
+  // alert, a notification, an order, a search hit): fetch that one by id
+  // rather than say it does not exist (lead-slot.ts). 2026-12-16: the owner
+  // searched a lead from 11-12 by phone, clicked it and got 找不到这条线索,
+  // so he could not text the customer a link and photos from the workbench.
+  const listed = leadId ? data.leads.find((l) => l.id === leadId) ?? null : null
+  const [fetched, setFetched] = useState<FetchedLead | null>(null)
+  const askedRef = useRef<string | null>(null)
+  const leadIdRef = useRef(leadId)
+  leadIdRef.current = leadId
+  const fetchLead = useCallback(
+    async (id: string) => {
+      try {
+        const d = await adminJson<{ leads: LeadRow[] }>(key, `/api/admin/leads?id=${encodeURIComponent(id)}`)
+        const row = Array.isArray(d.leads) ? d.leads[0] ?? null : null
+        setFetched({ asked: id, lead: row })
+        // Merged away: the URL follows to the lead it went into.
+        if (row && row.id !== id && leadIdRef.current === id) setParams({ lead: row.id })
+      } catch {
+        setFetched({ asked: id, lead: null, failed: true })
+      }
+    },
+    [key, setParams],
+  )
+  useEffect(() => {
+    if (!leadId || askedRef.current === leadId || !wantsLeadFetch(leadId, listed, fetched, data.loaded)) return
+    askedRef.current = leadId
+    void fetchLead(leadId).finally(() => {
+      askedRef.current = null
+    })
+  }, [leadId, listed, fetched, data.loaded, fetchLead])
+  const slot = leadSlot(leadId, listed, fetched, data.loaded)
+  // The 30-second list refresh does not bring back a lead that is not on it: after an edit, fetch it again.
+  const unlistedRef = useRef<string | null>(null)
+  unlistedRef.current = slot.kind === "dialog" && !listed ? slot.lead.id : null
+  const refreshLeads = data.refreshLeads
+  const onLeadChanged = useCallback(async () => {
+    await refreshLeads()
+    if (unlistedRef.current) await fetchLead(unlistedRef.current)
+  }, [refreshLeads, fetchLead])
   const onCall = useCallback(
     (num: string) => {
       // Inside the Android shell the call goes through the native Twilio
@@ -339,30 +379,43 @@ export default function Workbench() {
         </nav>
       ) : null}
 
-      {leadId && lead ? (
+      {slot.kind === "dialog" ? (
         <LeadDialog
           adminKey={key}
-          lead={lead}
+          lead={slot.lead}
           orders={data.orders}
           settings={data.settings}
           viewerRole={data.viewer?.role ?? null}
           isMobile={isMobile}
-          live={data.planner.byLead[lead.id]}
+          live={data.planner.byLead[slot.lead.id]}
           clarityProject={data.planner.clarityProject}
           onClose={closeDialogs}
-          onChanged={data.refreshLeads}
+          onChanged={onLeadChanged}
           onOpenOrder={openOrder}
           onDeposit={(l) => setDeposit(l)}
           onCall={onCall}
         />
-      ) : leadId && data.loaded && !lead ? (
+      ) : slot.kind !== "none" ? (
         <div className="dialog-backdrop" onClick={closeDialogs}>
           <div className="dialog" style={{ width: "min(420px,100%)", padding: 20 }} onClick={(e) => e.stopPropagation()}>
-            <div className="dialog-title">找不到这条线索</div>
-            <div style={{ fontSize: 13, marginTop: 8 }}>它不在最近 300 条里，或者已经并入了别的线索。用上面的搜索按电话找。</div>
-            <button type="button" className="btn btn-secondary" style={{ marginTop: 12, alignSelf: "flex-start" }} onClick={closeDialogs}>
-              关闭
-            </button>
+            {slot.kind === "loading" ? (
+              <div style={{ fontSize: 13 }}>读取线索中…</div>
+            ) : (
+              <>
+                <div className="dialog-title">{slot.kind === "failed" ? "没读到这条线索" : "找不到这条线索"}</div>
+                <div style={{ fontSize: 13, marginTop: 8 }}>{slot.kind === "failed" ? "网络或服务器出错了，再试一次。" : "链接里的这条线索不存在了。用上面的搜索按电话找。"}</div>
+                <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+                  {slot.kind === "failed" ? (
+                    <button type="button" className="btn btn-primary" onClick={() => setFetched(null)}>
+                      重试
+                    </button>
+                  ) : null}
+                  <button type="button" className="btn btn-secondary" onClick={closeDialogs}>
+                    关闭
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       ) : null}

@@ -10,6 +10,7 @@ import { HEARD_CHANNELS, HEARD_LABELS, classifyHeard, isHeardChannel } from "@/l
 import { describeChefPayRule, normalizeChefPayRule } from "@/lib/chef-pay"
 import { payloadColumns, payloadFrom } from "@/lib/payload-select"
 import { CHANNEL_IN, CHANNEL_LABELS, CHANNEL_OUT, channelMessageKey, isMessageChannel } from "@/lib/channel-messages"
+import { followMerges } from "@/lib/lead-merge-chain"
 
 export const dynamic = "force-dynamic"
 
@@ -22,6 +23,7 @@ const ALLOWED_STATUSES = ["new", "qualified", "disqualified", "won", "lost"] as 
 // The message channels (lib/channel-messages) plus the ways a lead reaches us in person.
 const MANUAL_CHANNELS = [...(Object.keys(CHANNEL_LABELS) as Array<keyof typeof CHANNEL_LABELS>), "phone", "sms", "wechat", "walk_in", "referral", "other"] as const
 const EDITABLE_FIELDS = ["full_name", "phone", "email", "city_or_zip", "guest_count"] as const
+const LEAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 type Actor = AdminActor
 
@@ -51,6 +53,7 @@ export async function GET(request: NextRequest) {
   }
 
   const supabase = createServerSupabaseClient()
+  if (!supabase) return NextResponse.json({ error: "supabase not configured" }, { status: 500 })
 
   // Detail mode: full event history for one lead (the audit trail view).
   const detailId = request.nextUrl.searchParams.get("detail")
@@ -69,19 +72,38 @@ export async function GET(request: NextRequest) {
 
   const limit = Math.min(Number.parseInt(request.nextUrl.searchParams.get("limit") ?? "100", 10) || 100, 300)
 
+  // Single-lead mode: ?id=<uuid> answers that lead alone, enriched like a list row.
+  // The workbench asks for it when a link names a lead older than the newest
+  // `limit` it lists (an SMS alert, a notification, an order, a search hit):
+  // on 2026-11-08 a customer's complaint had 305 newer leads and the owner's app
+  // said 找不到这条线索. A merged lead answers with the lead it went into.
+  const askedId = request.nextUrl.searchParams.get("id")
+  if (askedId !== null && !LEAD_ID.test(askedId)) {
+    return NextResponse.json({ error: "id must be a lead id" }, { status: 400 })
+  }
+  const oneId = askedId
+    ? await followMerges(askedId, async (id) => {
+        const { data, error } = await supabase.from("leads").select("merged_into").eq("id", id).maybeSingle()
+        // No merged_into column yet (see the list query below): nothing to follow.
+        return error ? null : ((data as { merged_into?: string | null } | null)?.merged_into ?? null)
+      })
+    : null
+
   const LIST_COLUMNS =
     "id, created_at, full_name, phone, email, status, lead_source, lead_channel, lead_type, city_or_zip, guest_count, adult_count, child_count, little_count, latest_message, utm_source, utm_medium, utm_campaign, utm_term, gclid, referral_code, hear_about_us, touchpoint_count, last_seen_at, hold_until, hold_set_at, acked_until"
 
   // merged_into arrives with add-lead-merge-fields.sql. Until that migration is
   // applied the column does not exist, and filtering on it would 500 the whole
   // workbench — so fall back to the unfiltered query instead of going down.
-  let { data: leads, error } = await supabase
-    .from("leads")
-    .select(LIST_COLUMNS)
-    .is("merged_into", null)
-    .order("created_at", { ascending: false })
-    .limit(limit)
-  if (error?.code === "42703") {
+  let { data: leads, error } = oneId
+    ? await supabase.from("leads").select(LIST_COLUMNS).eq("id", oneId).limit(1)
+    : await supabase
+        .from("leads")
+        .select(LIST_COLUMNS)
+        .is("merged_into", null)
+        .order("created_at", { ascending: false })
+        .limit(limit)
+  if (error?.code === "42703" && !oneId) {
     ;({ data: leads, error } = await supabase
       .from("leads")
       .select(LIST_COLUMNS)
@@ -243,6 +265,11 @@ export async function GET(request: NextRequest) {
       event_hint: eventHint[l.id] ?? null,
     }
   })
+
+  // One lead: the row is all the dialog needs, and stats over a window of one would only mislead.
+  if (oneId) {
+    return NextResponse.json({ leads: rows, viewer: publicActor(actor) })
+  }
 
   // Stats over the returned window (newest N leads). Disqualified leads are
   // junk/test entries - they stay queryable but never count toward metrics.
