@@ -34,6 +34,8 @@ import { isOutsourced, keepOutsourcedMark, outsourceBlocker, outsourcedMark, par
 import { newInvoiceToken } from "@/lib/partner-invoice"
 import { assignPartner } from "@/lib/partner-settlement-server"
 import { instantToWallIso } from "@/lib/first-response"
+import { getStripeServerClient } from "@/lib/stripe-server"
+import { loadPaidTips, recomputePaidGratuity, stripeSessionTipFetcher, sumPaidTips } from "@/lib/paid-gratuity"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -705,7 +707,7 @@ const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]
 const str = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "")
 const int = (v: unknown, fallback = 0) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : fallback)
 const dateOrNull = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
-const OWNER_ACTIONS = new Set(["update_profile", "update_docs", "settle", "unsettle", "approve_receipt", "reject_receipt", "delete_file", "delete_perf", "set_cash", "archive", "delete_chef", "issue_assets", "return_asset", "delete_asset", "set_settlement", "card_lookup", "set_tables", "add_review", "delete_review", "settle_reviews", "settle_logistics", "mark_logistics", "set_logistics_owner", "set_prep_note", "set_dispatch_plan", "set_difficulty", "set_outsourced"])
+const OWNER_ACTIONS = new Set(["update_profile", "update_docs", "settle", "unsettle", "approve_receipt", "reject_receipt", "delete_file", "delete_perf", "set_cash", "archive", "delete_chef", "issue_assets", "return_asset", "delete_asset", "set_settlement", "card_lookup", "recompute_gratuity", "set_tables", "add_review", "delete_review", "settle_reviews", "settle_logistics", "mark_logistics", "set_logistics_owner", "set_prep_note", "set_dispatch_plan", "set_difficulty", "set_outsourced"])
 
 /** What an outsourced order answers to an assign / a prep-sheet send (409, code "outsourced"). */
 const OUTSOURCED_REFUSAL = "这单外包给合作公司了，我们不派师傅、不发备料单。要自己做，先在当天的派单地图里点「改回直营」。"
@@ -1076,11 +1078,15 @@ export async function POST(request: NextRequest) {
           .eq("status", "paid")
           .order("paid_at", { ascending: false })
         const rows = (pays ?? []) as Array<{ id: string; type: string; provider: string; amount_cents: number; external_payment_id: string | null; paid_at: string | null }>
-        const card = rows.find((r) => r.provider === "stripe" && r.type === "final") ?? rows.find((r) => r.provider === "stripe")
+        // 一单可以分几笔刷（Ethlyn RH-20261023-1733，2026-11-28：$2,600 + $265）：同一单的 Stripe
+        // 尾款全部加起来算。以前只拿最近的一笔——$265 被当成整场的刷卡，再扣整场的税，小费算不对。
+        const finals = rows.filter((r) => r.provider === "stripe" && r.type === "final" && r.external_payment_id)
+        const cards = finals.length ? finals : rows.filter((r) => r.provider === "stripe" && r.external_payment_id).slice(0, 1)
         const balanceNow = Math.max(0, ord?.balance_due_cents ?? 0)
-        if (!card?.external_payment_id) {
+        if (!cards.length) {
           return NextResponse.json({ ok: true, found: false, balanceRefCents: balanceNow, reason: "这单在 payments 里没有 Stripe 付款，金额自己填。" })
         }
+        const cardIds = new Set(cards.map((r) => r.id))
         // 这笔之外已经收到的钱（押金等），用来还原当天该收多少尾款——尾款一旦
         // 登记，orders.balance_due_cents 就变 0 了，不能只看它。
         //
@@ -1088,7 +1094,7 @@ export async function POST(request: NextRequest) {
         // "师傅代收现金"记了 $2,196.20，14 分钟后客人刷了卡——尾款被当成已经收过，整笔
         // 刷卡 $2,750 全算成了小费）。手工记的尾款如果一笔就顶满了整个尾款，就不算它；
         // 真是"一部分现金一部分刷卡"的（手工那笔小于尾款）照常扣。
-        const rest = rows.filter((r) => r.id !== card.id)
+        const rest = rows.filter((r) => !cardIds.has(r.id))
         const nonFinal = rest.filter((r) => r.type !== "final").reduce((n, r) => n + (r.amount_cents ?? 0), 0)
         const fullBalance = Math.max(0, (ord?.quoted_total_cents ?? 0) - nonFinal)
         const dupCash = rest.filter((r) => r.type === "final" && r.provider !== "stripe" && fullBalance > 0 && (r.amount_cents ?? 0) >= fullBalance)
@@ -1108,7 +1114,7 @@ export async function POST(request: NextRequest) {
         // 重算），剩下的抵尾款，再剩下的是小费。公司净得 = 实刷 − 税 − 手续费 − 小费。
         const terms = termsOfOrder(ord ?? {})
         const v2 = terms === "v2_by_method"
-        const grossCents = card.amount_cents ?? 0
+        const grossCents = cards.reduce((n, r) => n + (r.amount_cents ?? 0), 0)
         const tax = v2 ? await invoiceTaxFor(String(asn.order_id), ord ?? null) : null
         const taxCents = tax?.taxCents ?? 0
         const feeCents = v2 ? Math.round(cardProcessingFeeInside(grossCents / 100) * 100) : grossCents - Math.round(grossCents / (1 + CARD_FEE_RATE))
@@ -1116,8 +1122,10 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({
           ok: true,
           found: true,
-          paymentId: card.external_payment_id,
-          paidAt: card.paid_at,
+          // Several card payments: all their ids, so the settlement's reference names each one.
+          paymentId: cards.map((r) => r.external_payment_id).join(" + "),
+          paymentCount: cards.length,
+          paidAt: cards[0].paid_at,
           grossCents,
           feeCents,
           taxCents,
@@ -1137,6 +1145,30 @@ export async function POST(request: NextRequest) {
           duplicateCashCents,
           tipCents: Math.max(0, netCents - balanceRefCents),
         })
+      }
+      case "recompute_gratuity": {
+        // 订单上的师傅小费按 Stripe 实际到账重算：这单每一笔 /pay 付款各自的小费相加
+        // （lib/paid-gratuity.ts）。修一单分几笔付、被后一笔冲掉的小费（Ethlyn RH-20261023-1733，
+        // 2026-11-28）。dry_run 只算不写。
+        if (!isUuid(body.order_id)) return NextResponse.json({ error: "order_id required" }, { status: 400 })
+        const { data: before } = await supabase.from("orders").select("order_no, chosen_gratuity_cents").eq("id", body.order_id).maybeSingle()
+        if (!before) return NextResponse.json({ error: "order not found" }, { status: 404 })
+        const fetchTip = stripeSessionTipFetcher(getStripeServerClient())
+        if (body.dry_run === true) {
+          const { rows, refunded } = await loadPaidTips(supabase, body.order_id, fetchTip)
+          const sum = sumPaidTips(rows, refunded)
+          return NextResponse.json({ ok: true, dryRun: true, orderNo: before.order_no, beforeCents: before.chosen_gratuity_cents ?? null, ...sum, payments: rows })
+        }
+        const result = await recomputePaidGratuity(supabase, body.order_id, fetchTip)
+        if (result.wrote) {
+          await supabase.from("order_events").insert({
+            order_id: body.order_id,
+            actor: `workbench:${actor.alias}`,
+            action: "gratuity_recomputed",
+            metadata: { before_cents: before.chosen_gratuity_cents ?? null, after_cents: result.cents, payments: result.counted },
+          })
+        }
+        return NextResponse.json({ ok: true, orderNo: before.order_no, beforeCents: before.chosen_gratuity_cents ?? null, ...result })
       }
       case "add_review": {
         // 每周搜师傅名字（Google/Yelp）搜到的好评，一条一条记：无图 $2、带图 $3。

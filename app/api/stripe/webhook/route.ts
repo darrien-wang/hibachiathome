@@ -21,6 +21,7 @@ import { trackDepositCompletedServer } from "@/lib/ga4-measurement-protocol"
 import { isChatgptCapiConfigured, sendChatgptDepositConversion } from "@/lib/chatgpt-ads-capi"
 import { isOpsEmailEffectivelyHandled, sendSupportNotificationEmail, type OpsEmailDeliveryResult, customerMailFrom, customerMailbox } from "@/lib/ops-notifications"
 import { handlePaymentFailure, isPaymentFailureEvent } from "@/lib/payment-failure"
+import { recomputePaidGratuity, stripeSessionTipFetcher, tipFromMetadata } from "@/lib/paid-gratuity"
 import { getRuntimeEnvironmentTag, isPreBranchDeployment, shouldSuppressExternalNotifications } from "@/lib/runtime-env"
 
 export const runtime = "nodejs"
@@ -1499,8 +1500,20 @@ async function handleBalancePaymentCompleted(
       external_payment_id: externalPaymentId,
       checkout_session_id: session.id,
       crm_delivered: delivered.ok ? delivered.delivered : false,
+      // The chef's share of this one payment, as /pay split it (null: a workbench pay link,
+      // which carries no tip). The order's gratuity is the sum over its payments (lib/paid-gratuity.ts).
+      chef_gratuity_cents: tipFromMetadata(session.metadata ?? null),
     },
   })
+
+  // A balance paid in two goes (Ethlyn RH-20261023-1733, 2026-11-28: $2,600 then $265) kept
+  // only the last payment's tip on the order. Re-add every paid payment's tip now that this
+  // one has landed. Never fails the webhook: the money is already booked above.
+  try {
+    await recomputePaidGratuity(supabase, order.id, stripeSessionTipFetcher(getStripeServerClient()))
+  } catch (err) {
+    console.warn("[stripe/webhook] Could not recompute the order's chef gratuity.", { orderNo: order.order_no, err })
+  }
 
   if (!delivered.ok || !delivered.delivered) {
     console.warn("[stripe/webhook] Balance payment queued but not yet delivered to CRM.", {

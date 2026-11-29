@@ -343,7 +343,7 @@ export function ChefDialog({
   const cardFlow = async (s: ShiftRow) => {
     setBusy(`m:${s.assignmentId}`)
     setMsg(null)
-    let look: { found?: boolean; grossCents?: number; feeCents?: number; taxCents?: number; terms?: string; taxRateLabel?: string | null; taxRateSource?: string; chosenTipCents?: number | null; duplicateCashCents?: number; netCents?: number; balanceRefCents?: number; tipCents?: number; paymentId?: string; reason?: string } | null = null
+    let look: { found?: boolean; grossCents?: number; feeCents?: number; taxCents?: number; terms?: string; taxRateLabel?: string | null; taxRateSource?: string; chosenTipCents?: number | null; duplicateCashCents?: number; netCents?: number; balanceRefCents?: number; tipCents?: number; paymentId?: string; paymentCount?: number; reason?: string } | null = null
     try {
       look = await adminJson(adminKey, "/api/admin/chefs", { body: { action: "card_lookup", assignment_id: s.assignmentId } })
     } catch (e) {
@@ -352,11 +352,13 @@ export function ChefDialog({
       setBusy(null)
     }
     const v2 = look?.terms === "v2_by_method"
+    // 一单分几笔刷，实刷是这几笔加起来（Ethlyn RH-20261023-1733 11-28：$2,600 + $265）。
+    const parts = (look?.paymentCount ?? 1) > 1 ? `（${look?.paymentCount} 笔刷卡加起来）` : ""
     const lines = look?.found
       ? [
           v2
-            ? `实刷 ${money(look.grossCents ?? 0)} − 消费税${look.taxRateLabel ? ` ${look.taxRateLabel}` : ""} ${money(look.taxCents ?? 0)} − 刷卡手续费（3%）${money(look.feeCents ?? 0)} = 净额 ${money(look.netCents ?? 0)}`
-            : `实刷 ${money(look.grossCents ?? 0)} − 手续费 4% ${money(look.feeCents ?? 0)} = 净额 ${money(look.netCents ?? 0)}`,
+            ? `实刷 ${money(look.grossCents ?? 0)}${parts} − 消费税${look.taxRateLabel ? ` ${look.taxRateLabel}` : ""} ${money(look.taxCents ?? 0)} − 刷卡手续费（3%）${money(look.feeCents ?? 0)} = 净额 ${money(look.netCents ?? 0)}`
+            : `实刷 ${money(look.grossCents ?? 0)}${parts} − 手续费 4% ${money(look.feeCents ?? 0)} = 净额 ${money(look.netCents ?? 0)}`,
           v2 && look.taxRateSource !== "address" ? "⚠ 税率是估的（发票还没按派对地址定税率）——先在发票里 Re-rate，再记这笔" : null,
           `应收尾款 ${money(look.balanceRefCents ?? 0)}`,
           typeof look.chosenTipCents === "number" ? `客人在付款页填的小费 ${money(look.chosenTipCents)}` : null,

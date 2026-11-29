@@ -4,6 +4,7 @@ import { getStripeServerClient } from "@/lib/stripe-server"
 import { getSupabaseAdmin } from "@/lib/supabase-admin"
 import { splitCardPayment, checkoutDescription, dollars } from "@/lib/pay-link-math"
 import { loadPayContext } from "@/lib/pay-balance"
+import { paidGratuityCents, stripeSessionTipFetcher } from "@/lib/paid-gratuity"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -206,13 +207,22 @@ export async function POST(request: NextRequest) {
     })
     if (!session.url) throw new Error("no session url")
 
-    // 记下拆出来的小费。webhook 只会记总额，这行是唯一能把小费拆出来的地方；
-    // 写的是"填了"不是"付了"，工作台上标注了状态。
+    // 记下拆出来的小费。写的是"填了"不是"付了"，工作台上标注了状态。
+    // 这一笔的小费在 Session metadata（chef_gratuity_cents）里，到账时 webhook 按它把订单上的
+    // 数重算成所有到账付款之和（lib/paid-gratuity.ts）。这里写"已到账的 + 这一笔的"：一单分几笔付，
+    // 后一笔不能把前一笔的小费冲掉（Ethlyn RH-20261023-1733，2026-11-28：$2,600 + $265，订单上
+    // 只剩第二笔的 $257.28，少了第一笔的 $193.25）。
     const supabase = getSupabaseAdmin()
     if (supabase) {
+      let paidTips = 0
+      try {
+        paidTips = await paidGratuityCents(supabase, orderId, stripeSessionTipFetcher(stripe))
+      } catch (err) {
+        console.warn("[pay/session] could not read the gratuity already paid", err)
+      }
       await supabase
         .from("orders")
-        .update({ chosen_gratuity_cents: split.tipCents, chosen_gratuity_at: new Date().toISOString() })
+        .update({ chosen_gratuity_cents: paidTips + split.tipCents, chosen_gratuity_at: new Date().toISOString() })
         .eq("id", orderId)
     }
 
