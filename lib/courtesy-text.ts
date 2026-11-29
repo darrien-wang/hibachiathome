@@ -101,12 +101,46 @@ export function isTapback(body: string): boolean {
   return /^\u{1F44D}[\u{1F3FB}-\u{1F3FF}]?\u{FE0F}?[\s.!]*$/u.test(b)
 }
 
-/** Tapbacks ("Liked …"), STOP, and a bare "cancel" are not questions either. */
+// A sign-in or sign-up code that a site texts to our number, not a customer
+// (owner 2026-11-29: he registered TikTok on 213-770-7788 and four codes came
+// in; each one sat in the inbox as a customer nobody had answered, and the
+// phone kept ringing「验证码app就不要提醒客服没回了 现在一直重复响」).
+// Kept narrow on purpose: a customer's "the gate code is 9713" (Jigisha,
+// 2026-11-28), "the security code for the gate", an Airbnb "confirmation
+// code", "is there a promo code?" or "I never got the verification code" must
+// still reach a person. So it takes the wording these services use AND the
+// code itself (a run of 4-8 digits standing on its own, not part of a phone
+// number) - a customer asking about a code does not send one.
+const VERIFICATION_CODE = [
+  // "123456 is your TikTok verification code", "G-123456 is your Google verification code"
+  /\b(verification|verify|login|log-in|sign[- ]?in|sign[- ]?up|authentication|one[- ]time|otp|2fa)\s+(code|pin|passcode)\b/i,
+  // "Your code is 123456", "[Brand] Your login code: 4821" - a customer never tells us what "your" code is
+  /^\W*(\[[^\]]{1,30}\]\s*)?your\s+(\w+\s+){0,2}code\s*(is|:)/i,
+  /\b(do not|don't|never)\s+(share|forward)\s+(this|the|your)\s+(code|pin|passcode)\b/i,
+  /验证码|校验码|动态码|动态密码|登录码/,
+  /\bc[oó]digo\s+de\s+(verificaci[oó]n|seguridad|acceso)\b/i,
+]
+const LONE_CODE = /(^|\D)\d{4,8}(\D|$)/
+// What reaches us is sometimes already masked, the code taken out: "**验证码**" from
+// (409) 752-6784 and "**verification code is:**" from 22395 (2026-11-29, the phone
+// showed exactly that). No digits left, so it is recognised by the mask itself -
+// a customer does not wrap a whole text in ** **.
+const MASKED_CODE = /^\*\*[^*]{0,40}(验证码|校验码|verification code|security code|login code|passcode|one-time code)[^*]{0,40}\*\*$/i
+
+/** A text a website sends with a one-time code: nobody answers it, and it is no customer. */
+export function isVerificationCode(body: string): boolean {
+  const b = (body ?? "").trim()
+  if (MASKED_CODE.test(b)) return true
+  return LONE_CODE.test(b) && VERIFICATION_CODE.some((re) => re.test(b))
+}
+
+/** Tapbacks ("Liked …"), STOP, a bare "cancel" and sign-in codes are not questions either. */
 export function notAQuestion(body: string): boolean {
   const b = (body ?? "").trim()
   if (isTapback(b)) return true
   if (/^(stop|unsubscribe)$/i.test(b)) return true
   // A bare "cancel" is an opt-out (2026-09-22, 用户定): nobody replies to it.
   if (/^(please\s+)?cancel(l?ed)?(\s+(it|this|that|please|the party|my party))?[.!\s]*$/i.test(b)) return true
+  if (isVerificationCode(b)) return true
   return courtesyOnly(b)
 }

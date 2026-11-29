@@ -145,6 +145,9 @@ const MAIL_KEYS = ["subject", "snippet"] as const
 
 // The 555 exchange is never assigned to real subscribers; our own tests use it.
 const isTestNumber = (e164: string | null) => !e164 || /^\+1\d{3}555\d{4}$/.test(e164)
+// A short code (22395, 78156: sign-in codes, owner 2026-11-29) is a service, never a customer.
+// A real number has 10 digits after +1, and an international one at least 8 in all.
+export const isShortCode = (e164: string | null) => Boolean(e164) && (e164 ?? "").replace(/\D/g, "").length <= 7
 const minutesSince = (iso: string, now: number) => Math.max(0, Math.round((now - Date.parse(iso)) / 60_000))
 const money = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 // A customer text that only says thanks / ok / paid needs no answer, so it
@@ -175,7 +178,7 @@ export async function computeInbox(
   // numbers. Since 2026-11-11 they have a list of their own, further down.
   const staffContacts = await loadStaffContacts(supabase)
   const staff = new Set(staffContacts.map((c) => c.digits).filter(Boolean))
-  const notCustomer = (e164: string | null) => isTestNumber(e164) || isStaffNumber(staff, e164)
+  const notCustomer = (e164: string | null) => isTestNumber(e164) || isShortCode(e164) || isStaffNumber(staff, e164)
 
   // ---- new leads nobody answered ------------------------------------------
   // A merged lead is not one. Merging hides the row and moves its touchpoints
