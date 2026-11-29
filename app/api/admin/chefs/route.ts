@@ -707,7 +707,7 @@ const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]
 const str = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "")
 const int = (v: unknown, fallback = 0) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : fallback)
 const dateOrNull = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
-const OWNER_ACTIONS = new Set(["update_profile", "update_docs", "settle", "unsettle", "approve_receipt", "reject_receipt", "delete_file", "delete_perf", "set_cash", "archive", "delete_chef", "issue_assets", "return_asset", "delete_asset", "set_settlement", "card_lookup", "recompute_gratuity", "set_tables", "add_review", "delete_review", "settle_reviews", "settle_logistics", "mark_logistics", "set_logistics_owner", "set_prep_note", "set_dispatch_plan", "set_difficulty", "set_outsourced"])
+const OWNER_ACTIONS = new Set(["update_profile", "update_docs", "settle", "unsettle", "approve_receipt", "reject_receipt", "delete_file", "delete_perf", "set_cash", "archive", "delete_chef", "issue_assets", "return_asset", "delete_asset", "set_settlement", "card_lookup", "recompute_gratuity", "add_adjustment", "set_tables", "add_review", "delete_review", "settle_reviews", "settle_logistics", "mark_logistics", "set_logistics_owner", "set_prep_note", "set_dispatch_plan", "set_difficulty", "set_outsourced"])
 
 /** What an outsourced order answers to an assign / a prep-sheet send (409, code "outsourced"). */
 const OUTSOURCED_REFUSAL = "这单外包给合作公司了，我们不派师傅、不发备料单。要自己做，先在当天的派单地图里点「改回直营」。"
@@ -1169,6 +1169,37 @@ export async function POST(request: NextRequest) {
           })
         }
         return NextResponse.json({ ok: true, orderNo: before.order_no, beforeCents: before.chosen_gratuity_cents ?? null, ...result })
+      }
+      case "add_adjustment": {
+        // 补差 / 扣款（2026-10-23 起结算就会读，2026-11-28 补上这个入口）：结过的场事后发现算错了，
+        // 不动已经结的那张单，在这位员工的下一期结算里加一行。存成 chef_files kind="other"、
+        // status="approved"、amount_cents 带正负号（正 = 补给师傅，负 = 扣），title 是名目。
+        // 第一笔：Blu 11/22 Ashley Randall 的 4 张单租桌子，11-28 老板定桌子 $2 一张，补 $8。
+        if (!isUuid(body.id)) return NextResponse.json({ error: "id required" }, { status: 400 })
+        const cents = int(body.amount_cents, 0)
+        if (!cents || Math.abs(cents) > 100000) return NextResponse.json({ error: "金额要非零、绝对值不超过 $1,000（amount_cents，正 = 补、负 = 扣）" }, { status: 400 })
+        const title = str(body.title, 120)
+        if (!title) return NextResponse.json({ error: "名目必填（写清楚哪场、为什么补或扣）" }, { status: 400 })
+        const { data: st } = await supabase.from("staff_members").select("id").eq("id", body.id).maybeSingle()
+        if (!st) return NextResponse.json({ error: "员工不存在" }, { status: 404 })
+        const { data: row, error } = await supabase
+          .from("chef_files")
+          .insert({
+            staff_member_id: body.id,
+            order_id: isUuid(body.order_id) ? body.order_id : null,
+            kind: "other",
+            title,
+            amount_cents: cents,
+            status: "approved",
+            approved_at: now,
+            approved_by: actor.alias,
+            note: str(body.note, 300) || null,
+            uploaded_by: `workbench:${actor.alias}`,
+          })
+          .select("id")
+          .single()
+        if (error) throw error
+        return NextResponse.json({ ok: true, id: row.id, amountCents: cents, title })
       }
       case "add_review": {
         // 每周搜师傅名字（Google/Yelp）搜到的好评，一条一条记：无图 $2、带图 $3。
