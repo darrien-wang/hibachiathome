@@ -534,7 +534,7 @@ export function ChefDialog({
         }
         onClose={onClose}
       />
-      <div style={{ display: "flex", padding: "0 20px", borderBottom: "2px solid var(--color-divider)", overflowX: "auto" }}>
+      <div style={{ display: "flex", padding: "0 20px", borderBottom: "2px solid var(--color-divider)", overflowX: "auto", flexShrink: 0 }}>
         {TABS.filter(([k]) => !hiddenTab(k) && !(isLogi && (k === "shifts" || k === "perf"))).map(([k, label]) => (
           <button key={k} type="button" className="wb-tab" aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)} style={{ marginRight: 20 }}>
             {k === "profile" && !sensitive ? "资料" : label}

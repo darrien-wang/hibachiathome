@@ -762,7 +762,7 @@ export function OrderDialog({
         }
         onClose={onClose}
       />
-      <div style={{ display: "flex", padding: "0 20px", borderBottom: "2px solid var(--color-divider)", overflowX: "auto" }}>
+      <div style={{ display: "flex", padding: "0 20px", borderBottom: "2px solid var(--color-divider)", overflowX: "auto", flexShrink: 0 }}>
         {OTABS.map(([k, label]) => (
           <button key={k} type="button" className="wb-tab" aria-current={curTab === k ? "page" : undefined} onClick={() => goTab(k)} style={{ marginRight: 20 }}>
             {label}
