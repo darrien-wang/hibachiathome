@@ -57,6 +57,8 @@ CHANNEL_LABELS = {  # display only - lib/channels.ts CHANNEL_LABELS
     "google_ads": "Google Ads", "chatgpt_ads": "ChatGPT Ads", "meta_ads": "Meta Ads", "yelp_ads": "Yelp Ads", "other_ads": "其他付费",
     "google_organic": "Google 自然", "search_organic": "其他搜索自然", "chatgpt_referral": "ChatGPT 自然", "meta_organic": "Meta 自然",
     "fb_marketplace": "FB Marketplace", "yelp_organic": "Yelp 自然", "marketplace_referral": "平台转介", "other_referral": "其他来源",
+    "tiktok_organic": "TikTok 自然", "youtube_organic": "YouTube 自然", "pinterest_organic": "Pinterest 自然",
+    "tiktok_ads": "TikTok Ads", "youtube_ads": "YouTube Ads", "pinterest_ads": "Pinterest Ads",
     "word_of_mouth": "口碑转介绍", "partner": "合作伙伴", "ai_agent": "AI 代理代订", "organic_direct": "直接/未追踪", "unresolved": "未归因",
 }
 HEARD_LABELS = {  # display only - lib/heard-from.ts HEARD_LABELS (what an unattributed customer told us, D-1010)

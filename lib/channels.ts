@@ -24,6 +24,17 @@ export const CHANNEL_LABELS: Record<string, string> = {
   meta_organic: "Meta 自然",
   fb_marketplace: "FB Marketplace",
   yelp_organic: "Yelp 自然",
+  // TikTok, YouTube and Pinterest (2026-11-29): organic accounts only, no ads.
+  // rh_resolve_channel returns these six values since that day. The *_ads
+  // ones are labelled so a link tagged with a paid medium still reads well,
+  // but they are deliberately NOT in PAID_CHANNELS: ad_spend_daily's channel
+  // check does not accept them. Add both together the day ads start there.
+  tiktok_organic: "TikTok 自然",
+  youtube_organic: "YouTube 自然",
+  pinterest_organic: "Pinterest 自然",
+  tiktok_ads: "TikTok Ads",
+  youtube_ads: "YouTube Ads",
+  pinterest_ads: "Pinterest Ads",
   marketplace_referral: "平台转介",
   other_referral: "其他来源",
   word_of_mouth: "口碑转介绍",
