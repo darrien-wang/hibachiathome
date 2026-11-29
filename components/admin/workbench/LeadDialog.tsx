@@ -410,7 +410,7 @@ export function LeadDialog({
         }
         onClose={onClose}
       />
-      <div style={{ display: "flex", padding: "0 20px", borderBottom: "2px solid var(--color-divider)", overflowX: "auto", flexShrink: 0 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", padding: "0 20px", borderBottom: "2px solid var(--color-divider)", flexShrink: 0 }}>
         {tabs.map(([k, label]) => (
           <button key={k} type="button" className="wb-tab" aria-current={effTab === k ? "page" : undefined} onClick={() => setLtab(k)} style={{ marginRight: 20 }}>
             {label}
