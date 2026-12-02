@@ -62,7 +62,7 @@
 
 **在比价、还没报别家价的（老板 11-21，Candace 说在问几家、今天定）**：先讲包含什么、我们的料（下面第 2 条），再递 planner 让她自己布置着看：`If it helps while you compare, you can also try our party planner: party.realhibachi.com. You can set up your N guests there, pick everyone's proteins and see the total as you go.` 对外链接只写 party.realhibachi.com，不带 /order。不先让价。
 
-1. **先问对方含什么**：`Sure, I can look at it. Does that price include 2 proteins per person, travel, and tables?` 常见：单蛋白、路费另算、桌椅另算、押金不退、无保险。
+1. **先问对方含什么**：`Sure, I can look at it. Does that price include 2 proteins per person, travel, and tables?` 常见：单蛋白、路费另算、桌椅另算、押金比我们高、无保险。
 2. **先讲差异，不先降价**：只讲具体事实，不说"我们最好"，不点名说别家怎样。老板 10-21 定的两条：
    - **肉**：牛肉是 Costco 的 USDA Choice，前一天买、不冷冻，真黄油做；$45 一位的价位一般用冷冻牛肉，一吃就吃得出来。所以我们的食材成本就是高。
    - **sake**：很多家说带 sake 只带一点；我们带足 2 加仑给大人，很少有派对喝得完（不说 unlimited）。
@@ -77,7 +77,7 @@
 - 先报标准价（人均 × 人数，自动报价给过就不重复）+ 厨师数（全套每 28 人一位；半自助每 50 人一位）。还价按 §6 一步步让，最低每人 $45；低于 $45 问老板。
 - **100 人左右的底价**（老板 10-27「反正100人 我们的底价是 人均45 buffet style 自助 然后常规蛋白任选」）：每人 $45，自助（buffet）形式，常规蛋白（鸡、牛、虾、三文鱼、豆腐）任选，升级蛋白另算。客人嫌标准价贵时，这就是那一次让步，不再往下。
 - 桌椅同上（D-1119-01）：大单也照价，不送、不打半价；客人压价最多送餐具。
-- 三条分开发：① 报价 ② 菜单 + 派对页（每位客人自己选） ③ 锁日期链接（也是留卡，不收押金）+ 尾款怎么付（锁了之后才说）。
+- 三条分开发：① 报价 ② 菜单 + 派对页（每位客人自己选） ③ 锁日期链接（$99 押金，抵总价，12-01 起）+ 尾款怎么付（锁了之后才说）。
 
 ## 6. 谈判招式（道森《优势谈判》，短信版）
 

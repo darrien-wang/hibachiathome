@@ -53,21 +53,22 @@
 
 ## 锁日期、改人数、取消
 
-- **锁日期 = 留一张卡，当天 $0**（D-1006-04）；尾款派对当天付。61+ 也一样留卡，不收押金。
-- **第一次递链接就说清这张卡唯一的用处**（老板 11-07，D-1107-01：「这个留卡的时候说明一下吧，这个卡的唯一作用」）：`It just saves a card, and nothing is charged today. The card would only be charged $99 if you cancel within 48 hours of the party.` 只说一次（`voice.md` 第 8 条）。尾款不从这张卡扣。
+- **锁日期 = 付 $99 押金，抵总价**（老板 12-01，12/2 起的新单）：锁单页刷卡付 $99，同一张卡存在 Stripe，48 小时内取消再扣的 $99、派对后刷卡付的尾款都从这张卡扣。尾款 = 总价 − $99，派对当天付（现金、刷卡都行）。61+ 也一样。锁单页不能用 Apple Pay / Google Pay（老板要真实卡号，后面扣得到钱），客人问就说用卡号付。
+- **第一次递链接就说清押金和规矩**（取代 11-07 D-1107-01 留卡那句）：`A $99 deposit locks the date, and it comes off your total. Moving the date is free with at least 48 hours' notice; the deposit isn't refundable if you cancel, and cancelling inside 48 hours adds a $99 fee.` 只说一次（`voice.md` 第 8 条）。不当卖点；`nothing is charged today`、`It just saves a card` 不再说（desk send 会拦）。
+- **12/1 及以前留卡锁的老单照老规矩**（$0 留卡，D-1006-04 / D-1107-01）：提前 48 小时以上取消免费，48 小时内取消从留存卡扣 $99；改期不扣钱，也要提前 48 小时。跟这些客人说老规矩，不提押金。分不清是哪种单：订单上写「已收押金 $99」是新单，「已留卡 $0」是老单；`desk order cancel --dry` 也会说按哪套。
 - **人数可以改到派对前一天，自由调整**，总价跟人数走，$599 最低消费不变。**说这句就要带上当天规则**（老板 11-02，D-1102-02）：`You can change the headcount freely up to the day before. On the day of the party we can add guests but not take any off, since the food's already prepped.`
 - **派对当天只能加人，不能减人**（老板 10-31，D-1031-02：货已经备好了）。客人当天说少人，总价不减，一句话说清，并告诉师傅照原单收：`Sorry, your food is already prepped, so at this point we can only add guests, not remove them. Your total stays at $[1,001].`
-- **取消、改期都要提前 48 小时说**（老板 11-07，D-1107-01：「取消要扣，改期不用」「取消和改期都要 48小时」「提前48小时」）：
-  - 取消：提前 48 小时以上免费；48 小时内取消扣 $99，从留存卡扣。
-  - 改期：不扣钱，但也要提前 48 小时说。48 小时内要改期，先回 `Date changes need at least 48 hours' notice.`
+- **取消、改期都要提前 48 小时说**（老板 11-07，D-1107-01：「取消要扣，改期不用」「取消和改期都要 48小时」「提前48小时」；12-01 起押金规矩见下）：
+  - 改期：提前 48 小时以上免费，押金跟着挪到新日期。48 小时内要改期，先回 `Date changes need at least 48 hours' notice.`
+  - 取消（12/2 起的新单）：押金 $99 不退；48 小时内取消，再从存的卡扣 $99（一共 $198）。老单：提前 48 小时以上免费，48 小时内扣 $99。扣不扣、什么时候扣都先告诉老板，系统不自动扣。
   - 客人坚持，就问原因（老板 11-07：「坚持 你看看原因吧 不可抗力因素可以改」）：`Sorry plans changed. Could I ask what came up?` 不先说有例外。
     - 不可抗力，可以免费改：官方天气预警（见下面「下雨、大风」）、山火或疏散令、地震、场地停电停水或出事没法用、政府命令，还有急病住院、家里有人去世（老板 11-07：「算,急病住院和家人去世都可以改」）。记 `[why]`。
       - 天灾这类回 `I'm sorry, that's out of your control. We'll move it at no charge. What date works for you?`
       - 住院、去世回 `I'm so sorry. Please don't worry about the party. We'll move it at no charge, and we can pick a new date whenever you're ready.`
-    - 其他原因（改主意、人没约齐、想换日子）不改。客人还是要取消，就照 48 小时内取消扣 $99，扣之前先告诉老板。
-  - 对客：`Moving the date is free with at least 48 hours' notice, and so is cancelling. A cancellation inside 48 hours is $99, charged to the card you saved.` 48 小时内要改期：`Date changes need at least 48 hours' notice.`
+    - 其他原因（改主意、人没约齐、想换日子）不改。客人还是要取消，就照 48 小时内取消办（新单押金不退、再扣 $99；老单扣 $99），扣之前先告诉老板。
+  - 对客（新单）：`Moving the date is free with at least 48 hours' notice, and your deposit moves with it. If you cancel, the deposit isn't refundable, and cancelling inside 48 hours adds a $99 fee, charged to the card you paid with.` 老单：`Moving the date is free with at least 48 hours' notice, and so is cancelling. A cancellation inside 48 hours is $99, charged to the card you saved.` 48 小时内要改期：`Date changes need at least 48 hours' notice.`
   - 天气另算，见下面「下雨、大风」。
-- **"押金能退吗"**：没收押金，没有可退的；规则就是上一条。
+- **"押金能退吗"**：新单押金不退，但提前 48 小时改期免费、押金跟着挪：`The deposit isn't refundable, but you can move the date for free with at least 48 hours' notice, and the deposit moves with it.` 老单没收押金，没有可退的。
 - **卡在锁日期页被拒**：请他换一张卡；换卡也不行就不锁，不人工建单、不改收 Zelle/Venmo、不口头占位。
 - **到场承诺**（客人担心会不会放鸽子时才说）：厨师开席前实名确认；是我们自己的团队，不是平台派单；我们这边出状况，优先给他补档。不说双倍退款（已撤）。
 
@@ -105,8 +106,8 @@
 - **灶过不过得了门**（老板 11-13：「只要人能过的门考虑就能过 不用担心」）：不报尺寸。客人问门、过道、门禁要多宽时答 `If a person can walk through the gate, our grill fits too, so no worries there.`
 - **师傅说不说西语**（老板 11-02）：**我们没有会说西语的师傅**，也没有双语主持。被问才答，直说，不保证，也不说"尽量派说得多的"：`Our chefs speak English, so I can't promise Spanish at the grill. The cooking is easy to follow, and I can send the menu in Spanish so everyone can choose ahead of time.`
 - **灯**：我们不带灯，师傅戴头灯；客人那边太暗要自己备串灯。被问才答。
-- **下雨、大风**（D-1019-03，老板待最终确认，现在照此答）：下雨在带顶的露台或客人备的 10×10 帐篷下做（我们不带帐篷）；大风或红旗预警不安全时，免费改期或取消，48 小时内也不收 $99（以官方 NWS 预警为准）。
-  - **客人怕下雨、想因为天气取消、问帐篷**（老板 11-19，Shirley 12/5 Lawndale 37 位「下了雨后院就不能用」）：先说不用现在定（48 小时以外取消都免费，可以那周看天气再说），再说可以替客人租 10×10 帐篷，$20 一顶（合作公司租给我们），盖灶和桌子，派对那周再定要几顶：`we can rent 10x10 canopies for you at $20 each, to cover the grills and your tables. You can decide how many the week of the party.` 客人定了用 `desk order set <单号> --add-extra canopy=N` 进订单（发票上是 Canopy (10x10, each) $20，装车清单列「帐篷 10×10（替客人租）」），并在聊天里告诉老板去订。我们自己不带帐篷，是替客人租。
+- **下雨、大风**（D-1019-03，老板待最终确认，现在照此答）：下雨在带顶的露台或客人备的 10×10 帐篷下做（我们不带帐篷）；大风或红旗预警不安全时，免费改期（押金跟着挪），48 小时内也不收 $99（以官方 NWS 预警为准）。12/2 起的新单因此要取消的，押金退不退先问老板（12-01 新规没说天气例外）；老单照旧免费取消。
+  - **客人怕下雨、想因为天气取消、问帐篷**（老板 11-19，Shirley 12/5 Lawndale 37 位「下了雨后院就不能用」）：先说不用现在定（48 小时以外改期都免费、押金跟着挪，可以那周看天气再说；老单 48 小时以外取消也免费），再说可以替客人租 10×10 帐篷，$20 一顶（合作公司租给我们），盖灶和桌子，派对那周再定要几顶：`we can rent 10x10 canopies for you at $20 each, to cover the grills and your tables. You can decide how many the week of the party.` 客人定了用 `desk order set <单号> --add-extra canopy=N` 进订单（发票上是 Canopy (10x10, each) $20，装车清单列「帐篷 10×10（替客人租）」），并在聊天里告诉老板去订。我们自己不带帐篷，是替客人租。
 - **最晚几点开场**：不报"最晚"，问他打算几点 `What time do you have in mind? Later starts usually work.` 半夜 12 点以后要先问师傅（这一层不对客说）。沙漠度假出租房也一样，客人定几点就几点（老板 11-18）。
 - **沙漠度假出租房**（老板 11-13 批，跟物业合作计划一起定，见 `D:/desktop/RealHibachi/partnerships/12-palm-springs-indio-rental-managers.md`；11-16 老板批第二批合作信时，约书亚树一带也照办）：Coachella Valley 各城（Palm Springs、Cathedral City、Desert Hot Springs、Palm Desert、Indian Wells、La Quinta、Indio、Coachella、Bermuda Dunes、Thermal）和约书亚树一带（Joshua Tree、Yucca Valley、Twentynine Palms、Pioneertown、Landers、Morongo Valley、Flamingo Heights）的出租房。城市和县的噪音、人数规定罚的是物业，每次 $500–5,000。
   - 约书亚树一带晚 10 点进安静时段。Yucca Valley 镇的出租房白天（早 7 点到晚 10 点）也限人数：3 卧 12 人、4 卧 16 人、5 卧 18 人、6–7 卧 20 人；房东还必须装噪音监测器。规定原文在 `D:/desktop/RealHibachi/partnerships/data/hi-desert-str-rules.md`。这些客人不问不提；在 Yucca Valley 出租房办、人数超过上限的单，先告诉老板。
