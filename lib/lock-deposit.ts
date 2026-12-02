@@ -21,8 +21,9 @@ import { formatUiDateShort } from "@/lib/date-display"
 // Apple Pay and Google Pay are off on this checkout only (owner: a real card number, so the later charges
 // go through). Checkout cannot hide them per session: wallet_options knows only Link, and
 // excluded_payment_method_types cannot name a wallet. A payment method configuration can, so one is made
-// in the Stripe Dashboard (cards on, everything else off) and its id goes in STRIPE_DEPOSIT_PMC_ID. Until
-// that is set the checkout stays card-only the old way (payment_method_types ["card"]), wallets included.
+// in the Stripe Dashboard (cards on, everything else off) and its id goes in STRIPE_DEPOSIT_PMC_ID (a pre
+// deployment on its own test key: PRE_STRIPE_DEPOSIT_PMC_ID). Until that is set, or if Stripe refuses it,
+// the checkout stays card-only the old way (payment_method_types ["card"]), wallets included.
 // The balance page (/pay) is not touched either way.
 
 export const LOCK_DEPOSIT_CENTS = Math.round(LOCK_DEPOSIT * 100)
