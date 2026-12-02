@@ -7,6 +7,7 @@ import { formatUiDate } from "@/lib/date-display"
 import { counted } from "@/lib/counted"
 import { fireGoogleAdsDepositConversion, trackDepositCompletedOnce } from "@/lib/tracking"
 import { writeDepositMarker } from "@/lib/deposit-marker"
+import { LOCK_CHANGE_TERMS } from "@/lib/lock-deposit"
 
 type DepositVerifyStatus = "pending" | "paid" | "refunded" | "not_found" | "invalid_request"
 
@@ -58,6 +59,11 @@ function formatCurrency(value: number, currency: string) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(value)
+}
+
+/** "$99", "$19.90". */
+function dollars(value: number): string {
+  return `$${Number.isInteger(value) ? value : value.toFixed(2)}`
 }
 
 /** "18:00" -> "6:00 PM"; anything else passes through. */
@@ -384,6 +390,14 @@ export default function DepositSuccessClient({
   const clock = formatClock(initialEventTime)
   const partyLine = [dateLine, clock, guestsLine, normalizeText(initialLocation)].filter(Boolean)
 
+  // The line under the buttons: a paid $99 deposit (from 2026-12-02) or a card on file from before.
+  const resolvedPaid = state.stage === "resolved" && state.payload.paid ? state.payload : null
+  const securedLine = !resolvedPaid
+    ? "Secured by Stripe"
+    : typeof resolvedPaid.value === "number" && resolvedPaid.value > 0
+      ? "Deposit paid securely through Stripe"
+      : "Card saved securely by Stripe · nothing charged today"
+
   const heading =
     state.stage === "failed"
       ? "We couldn't confirm that"
@@ -414,10 +428,15 @@ export default function DepositSuccessClient({
 
     const result = state.payload
     if (result.paid) {
+      // From 2026-12-02 the lock is a paid $99 deposit (the booking's deposit_amount). A checkout opened
+      // before then can still finish as a card on file ($0) and keeps those words and terms.
+      const deposit = typeof result.value === "number" && result.value > 0 ? result.value : 0
       return (
         <>
           <p className="mt-2 text-base text-clay-700">
-            Your card is on file with Stripe and nothing was charged today. You pay on the day. Your total is the cash price; card, Venmo or Zelle add fees, and your invoice shows each total.
+            {deposit > 0
+              ? `Your ${dollars(deposit)} deposit is paid and comes off your total. You pay the rest on the day. Your total is the cash price; card, Venmo or Zelle add fees, and your invoice shows each total.`
+              : "Your card is on file with Stripe and nothing was charged today. You pay on the day. Your total is the cash price; card, Venmo or Zelle add fees, and your invoice shows each total."}
           </p>
           <div className="mt-6 rounded-[28px] bg-cream px-5 py-4 text-left text-sm text-ink">
             <p className="font-semibold">What happens next</p>
@@ -426,7 +445,9 @@ export default function DepositSuccessClient({
               <li>Pick proteins and party details whenever you like — the link below works on your phone.</li>
               <li>Two days before the party we text once more to confirm, then your chef shows up and cooks.</li>
             </ul>
-            <p className="mt-3 text-xs text-clay-600">Change or cancel free up to 48 hours before; $99 inside 48 hours.</p>
+            <p className="mt-3 text-xs text-clay-600">
+              {deposit > 0 ? LOCK_CHANGE_TERMS : "Change or cancel free up to 48 hours before; $99 inside 48 hours."}
+            </p>
           </div>
           {displayBookingId ? <p className="mt-3 text-[13px] text-clay-600">Booking {displayBookingId}</p> : null}
         </>
@@ -505,7 +526,7 @@ export default function DepositSuccessClient({
         </div>
         <p className="mt-3 flex items-center justify-center gap-1.5 text-[13px] text-clay-600">
           <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-          Card saved securely by Stripe · nothing charged today
+          {securedLine}
         </p>
       </div>
     </main>

@@ -82,7 +82,10 @@ export type OrderRow = {
   deposit_status: string | null
   deposit_required_cents: number | null
   deposit_paid_total_cents: number | null
-  /** Card on file (D-1006-04): set when the date was locked with a saved card and $0 charged. */
+  /**
+   * The saved card: the $0 card-on-file lock (D-1006-04), or since 2026-12-02 the card that paid the $99
+   * lock deposit, kept for the late-cancel fee and the bill after the party.
+   */
   stripe_payment_method_id?: string | null
   card_brand?: string | null
   card_last4?: string | null
@@ -118,17 +121,20 @@ export type OrderRow = {
   chosen_gratuity_at?: string | null
 }
 
-/** "押金已付 $19.90" for a paid deposit, "已留卡 VISA ····4242" for a card on file, "" otherwise. */
+/** "已留卡 VISA ····4242" (· debit / prepaid) when the order keeps a saved card, "" otherwise. */
+export function savedCardLabel(o: Pick<OrderRow, "stripe_payment_method_id" | "card_brand" | "card_last4" | "card_funding">): string {
+  if (!o.stripe_payment_method_id && !o.card_last4) return ""
+  const brand = (o.card_brand ?? "card").toUpperCase()
+  const tail = o.card_last4 ? ` ····${o.card_last4}` : ""
+  const debit = o.card_funding === "debit" || o.card_funding === "prepaid" ? ` · ${o.card_funding}` : ""
+  return `已留卡 ${brand}${tail}${debit}`
+}
+
+/** "押金已付 $99.00" for a paid deposit, "已留卡 VISA ····4242" for a card on file, "" otherwise. */
 export function lockLabel(o: Pick<OrderRow, "deposit_paid_total_cents" | "deposit_status" | "stripe_payment_method_id" | "card_brand" | "card_last4" | "card_funding">): string {
   const cents = o.deposit_paid_total_cents ?? 0
   if (cents > 0) return `押金已付 $${(cents / 100).toFixed(2)}`
-  if (o.stripe_payment_method_id || o.card_last4) {
-    const brand = (o.card_brand ?? "card").toUpperCase()
-    const tail = o.card_last4 ? ` ····${o.card_last4}` : ""
-    const debit = o.card_funding === "debit" || o.card_funding === "prepaid" ? ` · ${o.card_funding}` : ""
-    return `已留卡 ${brand}${tail}${debit}`
-  }
-  return o.deposit_status === "paid_verified" ? "已确认" : ""
+  return savedCardLabel(o) || (o.deposit_status === "paid_verified" ? "已确认" : "")
 }
 
 /**

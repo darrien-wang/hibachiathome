@@ -12,6 +12,8 @@ import { findDepositLock } from "@/lib/deposit-lock"
 import { closedDateMessage, isDateClosed } from "@/lib/closed-dates"
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit"
 import { escapeHtml } from "@/lib/escape-html"
+import { LOCK_DEPOSIT } from "@/config/pricing-rules"
+import { DEPOSIT_PMC_ENV, buildLockCheckoutParams, depositPaymentMethodConfiguration } from "@/lib/lock-deposit"
 
 export const runtime = "nodejs"
 
@@ -805,15 +807,15 @@ async function createCheckoutSession(
   const stripe = getStripeServerClient()
   const origin = resolveOrigin(request)
   const currency = payload.currency
-  // D-1006-04 (owner, 2026-10-06): the date is locked with a card on file and
-  // nothing is charged today. Checkout runs in setup mode and saves the card
-  // to a Stripe Customer; the webhook reads the SetupIntent and the CRM order
-  // carries the card for the day-of balance or the $99 late-cancel fee.
-  // depositAmount stays in the data model as 0 so every downstream reader
-  // (booking row, CRM event, ledger, GA value) keeps working unchanged.
-  const depositAmount = 0
+  // Owner 2026-12-01, bookings made from 2026-12-02: the lock charges a $99
+  // deposit that comes off the party total, and saves the same card to the
+  // Stripe Customer for later charges (the late-cancel fee, the bill after the
+  // party). The webhook records the $99 as a paid deposit and keeps the card
+  // where the card-on-file lock (D-1006-04, setup mode, $0) kept it, so the
+  // booking row, CRM order, invoice balance, ledger and GA value all read it.
+  // Terms and the wallet switch: lib/lock-deposit.ts.
+  const depositAmount = LOCK_DEPOSIT
   const metadata = buildMetadata(payload, depositAmount, currency, attribution)
-  metadata.card_on_file = "1"
 
   const customer = await stripe.customers.create({
     email: isLikelyEmail(payload.customerEmail) ? payload.customerEmail : undefined,
@@ -825,33 +827,31 @@ async function createCheckoutSession(
     ),
   })
 
-  const session = await stripe.checkout.sessions.create({
-    mode: "setup",
-    currency,
-    customer: customer.id,
-    // Card only, which switches off Stripe's dynamic payment methods and with
-    // them Link (owner 2026-09-24). Link cost us two customers in two days: a
-    // Temecula customer needed five tries to pay $19.90, and Caleb got a
-    // "payment declined, a backup will be charged in 24 hours" email for a
-    // deposit he had already paid. Apple Pay and Google Pay ride on "card",
-    // so the wallets our iPhone customers actually use are unaffected.
-    // (Phone collection is payment-mode only; the lead already carries the
-    // number and the webhook keeps backfilling from customer_details.)
-    payment_method_types: ["card"],
-    success_url: buildSuccessUrl(origin, payload),
-    cancel_url: buildCancelUrl(origin, payload),
-    metadata,
-    setup_intent_data: {
+  // Card only, which switches off Stripe's dynamic payment methods and with
+  // them Link (owner 2026-09-24). Link cost us two customers in two days: a
+  // Temecula customer needed five tries to pay $19.90, and Caleb got a
+  // "payment declined, a backup will be charged in 24 hours" email for a
+  // deposit he had already paid. Apple Pay and Google Pay ride on "card", so
+  // card-only alone does not hide them; on this checkout they are hidden by a
+  // payment method configuration (cards only) once STRIPE_DEPOSIT_PMC_ID names
+  // it (owner 2026-12-01: a real card number, so the later charges go through).
+  // The phone is not asked at Stripe: the lead already carries the number and
+  // the webhook backfills it from there.
+  const paymentMethodConfiguration = depositPaymentMethodConfiguration()
+  if (!paymentMethodConfiguration) {
+    console.warn(`[deposit/start] ${DEPOSIT_PMC_ENV} is not set: Apple Pay and Google Pay still show on the lock checkout.`)
+  }
+  const session = await stripe.checkout.sessions.create(
+    buildLockCheckoutParams({
+      customerId: customer.id,
+      currency,
+      successUrl: buildSuccessUrl(origin, payload),
+      cancelUrl: buildCancelUrl(origin, payload),
       metadata,
-    },
-    custom_text: {
-      submit: {
-        message:
-          // "total", not "balance": nothing has been paid (owner 2026-10-07).
-          "Nothing is charged today. Your card stays on file for the total after your party - free to change or cancel up to 48 hours before, $99 inside 48 hours.",
-      },
-    },
-  })
+      eventDate: payload.eventDate,
+      paymentMethodConfiguration,
+    }),
+  )
 
   if (!session.url) {
     throw new Error("Stripe Checkout session was created without a redirect URL.")

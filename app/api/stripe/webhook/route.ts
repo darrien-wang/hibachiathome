@@ -21,6 +21,8 @@ import { trackDepositCompletedServer } from "@/lib/ga4-measurement-protocol"
 import { isChatgptCapiConfigured, sendChatgptDepositConversion } from "@/lib/chatgpt-ads-capi"
 import { isOpsEmailEffectivelyHandled, sendSupportNotificationEmail, type OpsEmailDeliveryResult, customerMailFrom, customerMailbox } from "@/lib/ops-notifications"
 import { handlePaymentFailure, isPaymentFailureEvent } from "@/lib/payment-failure"
+import { LOCK_CHANGE_TERMS, describeSavedCard, lockBookingUpdate, savedCardFromPaymentIntent } from "@/lib/lock-deposit"
+import { ledgerProjection, type LedgerRow } from "@/lib/payment-ledger"
 import { recomputePaidGratuity, stripeSessionTipFetcher, tipFromMetadata } from "@/lib/paid-gratuity"
 import { getRuntimeEnvironmentTag, isPreBranchDeployment, shouldSuppressExternalNotifications } from "@/lib/runtime-env"
 
@@ -331,9 +333,22 @@ function buildInvoiceSelfServiceLink(params: {
   }
 }
 
+/** "$99", "$19.90". */
+function dollarsText(amount: number): string {
+  return `$${Number.isInteger(amount) ? amount : amount.toFixed(2)}`
+}
+
+/** The lock deposit's line in the confirmation (owner 2026-12-01): what was paid and where it goes. */
+function depositPaidLine(depositAmount?: number): string {
+  const amount = typeof depositAmount === "number" && Number.isFinite(depositAmount) && depositAmount > 0 ? `${dollarsText(depositAmount)} ` : ""
+  return `Your ${amount}deposit is paid and comes off your total.`
+}
+
 async function sendDepositConfirmationEmail(params: {
   /** Locked with a card on file, nothing charged (D-1006-04): the copy says so. */
   cardOnFile?: boolean
+  /** Dollars paid at the lock (the $99 deposit from 2026-12-02); unused for a card on file. */
+  depositAmount?: number
   recipientEmail?: string
   bookingId?: string
   selfServiceLink?: string
@@ -365,12 +380,11 @@ async function sendDepositConfirmationEmail(params: {
     }
   }
 
-  const subject = params.cardOnFile
-    ? `Real Hibachi: your date is locked (booking ${bookingId})`
-    : `Real Hibachi deposit confirmed for booking number ${bookingId}`
+  const subject = `Real Hibachi: your date is locked (booking ${bookingId})`
+  // A session opened before 2026-12-02 can still finish in setup mode: it keeps the card-on-file words.
   const lead = params.cardOnFile
     ? "Your date is locked with Real Hibachi. Your card is on file with Stripe and nothing was charged today. You pay on the day. Your total is the cash price; card, Venmo or Zelle add fees, and your invoice shows each total."
-    : "Thanks for your deposit payment with Real Hibachi."
+    : `Your date is locked with Real Hibachi. ${depositPaidLine(params.depositAmount)} You pay the rest on the day. Your total is the cash price; card, Venmo or Zelle add fees, and your invoice shows each total. ${LOCK_CHANGE_TERMS}`
   const text = [
     lead,
     `Booking Number: ${bookingId}`,
@@ -410,6 +424,8 @@ async function sendDepositConfirmationEmail(params: {
 async function sendDepositConfirmationSms(params: {
   /** Locked with a card on file, nothing charged (D-1006-04): the copy says so. */
   cardOnFile?: boolean
+  /** Dollars paid at the lock (the $99 deposit from 2026-12-02); unused for a card on file. */
+  depositAmount?: number
   recipientPhone?: string
   bookingId?: string
   selfServiceLink?: string
@@ -444,20 +460,21 @@ async function sendDepositConfirmationSms(params: {
     }
   }
 
+  const lock = { recipientPhone, bookingId, selfServiceLink, timeUnknown, cardOnFile: params.cardOnFile, depositAmount: params.depositAmount }
   const preference = getSmsProviderPreference()
   if (preference === "sendly") {
-    return sendDepositConfirmationSmsViaSendly({ recipientPhone, bookingId, selfServiceLink, timeUnknown, cardOnFile: params.cardOnFile })
+    return sendDepositConfirmationSmsViaSendly(lock)
   }
   if (preference === "twilio") {
-    return sendDepositConfirmationSmsViaTwilio({ recipientPhone, bookingId, selfServiceLink, timeUnknown, cardOnFile: params.cardOnFile })
+    return sendDepositConfirmationSmsViaTwilio(lock)
   }
 
-  const sendly = await sendDepositConfirmationSmsViaSendly({ recipientPhone, bookingId, selfServiceLink, timeUnknown, cardOnFile: params.cardOnFile })
+  const sendly = await sendDepositConfirmationSmsViaSendly(lock)
   if (sendly.delivered || sendly.attempted) {
     return sendly
   }
 
-  const twilio = await sendDepositConfirmationSmsViaTwilio({ recipientPhone, bookingId, selfServiceLink, timeUnknown, cardOnFile: params.cardOnFile })
+  const twilio = await sendDepositConfirmationSmsViaTwilio(lock)
   if (twilio.delivered || twilio.attempted) {
     return twilio
   }
@@ -486,10 +503,30 @@ const GRATUITY_LINE = "Gratuity isn't included in your total; 20% is customary, 
 // price. Card adds sales tax and processing, Venmo or Zelle to the chef adds 4%, and
 // the invoice shows each total; Dorice's 11/20 party was told only "$718.80".
 const CASH_LINE = "That total is the cash price; card, Venmo or Zelle add fees, and your invoice shows each one."
+const REPLY_LINE = " You're welcome to reply to this text any time with questions."
+
+/**
+ * The lock confirmation text. From 2026-12-02 the lock is a paid $99 deposit and the text says so; a
+ * setup-mode session opened before then keeps the card-on-file words (D-1006-04). Twilio's adds REPLY_LINE.
+ */
+function depositConfirmationSmsText(params: {
+  cardOnFile?: boolean
+  depositAmount?: number
+  bookingId: string
+  selfServiceLink: string
+  timeUnknown?: boolean
+  replyLine?: boolean
+}): string {
+  const status = params.cardOnFile
+    ? `Real Hibachi: your date is locked and booking ${params.bookingId} is confirmed - nothing was charged today.`
+    : `Real Hibachi: your date is locked and booking ${params.bookingId} is confirmed. ${depositPaidLine(params.depositAmount)}`
+  return `${status} Please add your menu and party details here: ${params.selfServiceLink} ${GRATUITY_LINE} ${CASH_LINE}${params.replyLine ? REPLY_LINE : ""}${params.timeUnknown ? TIME_FOLLOW_UP : ""}`
+}
 
 async function sendDepositConfirmationSmsViaSendly(params: {
   /** Locked with a card on file, nothing charged (D-1006-04): the copy says so. */
   cardOnFile?: boolean
+  depositAmount?: number
   recipientPhone: string
   bookingId: string
   selfServiceLink: string
@@ -515,9 +552,7 @@ async function sendDepositConfirmationSmsViaSendly(params: {
       },
       body: JSON.stringify({
         to: params.recipientPhone,
-        text: params.cardOnFile
-          ? `Real Hibachi: your date is locked and booking ${params.bookingId} is confirmed - nothing was charged today. Please add your menu and party details here: ${params.selfServiceLink} ${GRATUITY_LINE} ${CASH_LINE}${params.timeUnknown ? TIME_FOLLOW_UP : ""}`
-          : `Real Hibachi: deposit confirmed for booking number ${params.bookingId}. You can update your invoice details here: ${params.selfServiceLink} ${GRATUITY_LINE} ${CASH_LINE}${params.timeUnknown ? TIME_FOLLOW_UP : ""}`,
+        text: depositConfirmationSmsText(params),
       }),
       cache: "no-store",
     })
@@ -551,6 +586,7 @@ async function sendDepositConfirmationSmsViaSendly(params: {
 async function sendDepositConfirmationSmsViaTwilio(params: {
   /** Locked with a card on file, nothing charged (D-1006-04): the copy says so. */
   cardOnFile?: boolean
+  depositAmount?: number
   recipientPhone: string
   bookingId: string
   selfServiceLink: string
@@ -576,9 +612,7 @@ async function sendDepositConfirmationSmsViaTwilio(params: {
   const auth = Buffer.from(`${accountSid}:${authToken}`).toString("base64")
   const body = new URLSearchParams({
     To: params.recipientPhone,
-    Body: params.cardOnFile
-      ? `Real Hibachi: your date is locked and booking ${params.bookingId} is confirmed - nothing was charged today. Please add your menu and party details here: ${params.selfServiceLink} ${GRATUITY_LINE} ${CASH_LINE} You're welcome to reply to this text any time with questions.${params.timeUnknown ? TIME_FOLLOW_UP : ""}`
-      : `Real Hibachi: your deposit is confirmed and booking ${params.bookingId} is locked in. Please add your menu and party details here: ${params.selfServiceLink} ${GRATUITY_LINE} ${CASH_LINE} You're welcome to reply to this text any time with questions.${params.timeUnknown ? TIME_FOLLOW_UP : ""}`,
+    Body: depositConfirmationSmsText({ ...params, replyLine: true }),
   })
   if (messagingServiceSid) {
     body.set("MessagingServiceSid", messagingServiceSid)
@@ -679,6 +713,25 @@ async function readCardOnFile(session: Stripe.Checkout.Session): Promise<CrmCard
   } catch (error) {
     console.error("[stripe/webhook] Failed to read the saved card for a setup session:", { sessionId: session.id, error })
     return base
+  }
+}
+
+/**
+ * The card saved with the $99 lock deposit (payment mode with setup_future_usage off_session, owner
+ * 2026-12-01), read off the PaymentIntent so the booking and the CRM order keep it where a card on file is
+ * kept: the late-cancel fee and the bill after the party are charged to it later. Never throws.
+ */
+async function readDepositCard(session: Stripe.Checkout.Session, paymentIntentId: string | undefined): Promise<CrmCardOnFile | null> {
+  if (session.mode !== "payment") return null
+  const customerFromSession = typeof session.customer === "string" ? session.customer : session.customer?.id ?? undefined
+  const bare = customerFromSession ? { customerId: customerFromSession } : null
+  if (!paymentIntentId) return bare
+  try {
+    const intent = await getStripeServerClient().paymentIntents.retrieve(paymentIntentId, { expand: ["payment_method"] })
+    return savedCardFromPaymentIntent(intent, customerFromSession)
+  } catch (error) {
+    console.error("[stripe/webhook] Failed to read the card saved with the deposit:", { sessionId: session.id, paymentIntentId, error })
+    return bare
   }
 }
 
@@ -867,35 +920,22 @@ async function handleCheckoutSessionCompleted(
   const lockTravelPromise = lockTravelForSession(supabase, session)
   const paymentIntentId = normalizePaymentIntentId(session.payment_intent)
   const cardOnFile = await readCardOnFile(session)
+  // The $99 lock (from 2026-12-02) is paid and saves the same card for later charges.
+  const depositCard = cardOnFile ? null : await readDepositCard(session, paymentIntentId)
   const depositAmount = cardOnFile ? 0 : amountFromMinorUnits(session.amount_total)
   const bookingIdFromMetadata = session.metadata?.booking_id
   const attribution = readAttributionFromStripeMetadata(session.metadata)
   const bookingSyncWarnings: string[] = []
 
-  const bookingUpdate: Record<string, unknown> = {
-    deposit_status: "paid",
-    status: "confirmed",
-    stripe_session_id: session.id,
-    updated_at: new Date().toISOString(),
-  }
-
-  if (typeof depositAmount === "number") {
-    bookingUpdate.deposit_amount = depositAmount
-    bookingUpdate.deposit = Math.round(depositAmount)
-  }
-  if (paymentIntentId) {
-    bookingUpdate.payment_intent_id = paymentIntentId
-  }
-  if (cardOnFile) {
-    bookingUpdate.deposit_amount = 0
-    bookingUpdate.deposit = 0
-    bookingUpdate.stripe_customer_id = cardOnFile.customerId ?? null
-    bookingUpdate.stripe_payment_method_id = cardOnFile.paymentMethodId ?? null
-    bookingUpdate.card_brand = cardOnFile.brand ?? null
-    bookingUpdate.card_last4 = cardOnFile.last4 ?? null
-    bookingUpdate.card_funding = cardOnFile.funding ?? null
-    bookingUpdate.card_on_file_at = new Date().toISOString()
-  }
+  // Paid deposit or card on file, the card lands in the same booking columns (lib/lock-deposit.ts).
+  const bookingUpdate = lockBookingUpdate({
+    sessionId: session.id,
+    paymentIntentId,
+    depositAmount,
+    cardOnFile,
+    depositCard,
+    nowIso: new Date().toISOString(),
+  })
   if (attribution.utm_source) bookingUpdate.utm_source = attribution.utm_source
   if (attribution.utm_medium) bookingUpdate.utm_medium = attribution.utm_medium
   if (attribution.utm_campaign) bookingUpdate.utm_campaign = attribution.utm_campaign
@@ -965,8 +1005,9 @@ async function handleCheckoutSessionCompleted(
     const realEmail = asRealEmail(session.customer_details?.email) ?? asRealEmail(session.customer_email)
     const realName = asRealName(session.customer_details?.name)
     let realPhone = asRealPhone(session.customer_details?.phone)
-    // Setup-mode sessions (card on file, D-1006-04) collect no phone at Stripe
-    // and the placeholder booking says "TBD", so the lead the link came from is
+    // Lock sessions collect no phone at Stripe (the card-on-file setup mode,
+    // D-1006-04, could not; the $99 lock does not ask) and the placeholder
+    // booking says "TBD", so the lead the link came from is
     // the only place the number lives. Without it the booking, the CRM order,
     // the ops email and - worst - the customer's confirmation text with the
     // planner link were all phone-less on every card-on-file lock
@@ -1008,6 +1049,7 @@ async function handleCheckoutSessionCompleted(
     paymentIntentId,
     depositAmount,
     cardOnFile,
+    depositCard,
     bookingSnapshot,
     bookingSyncWarnings,
     lockTravel,
@@ -1059,37 +1101,24 @@ async function applyRefundToOrder(
     .select("type, status, amount_cents, refunded_amount_cents")
     .eq("order_id", payment.order_id)
 
-  let deposit = 0
-  let nonDeposit = 0
-  let refundTotal = 0
-  for (const r of (rows ?? []) as Array<{ type: string | null; status: string | null; amount_cents: number | null; refunded_amount_cents: number | null }>) {
-    if (r.status === "failed") continue
-    const gross = r.amount_cents ?? 0
-    const back = r.refunded_amount_cents ?? 0
-    refundTotal += back
-    const net = Math.max(0, gross - back)
-    if (r.type === "deposit") deposit += net
-    else nonDeposit += net
-  }
-  const paidTotal = deposit + nonDeposit
-
   const { data: order } = await supabase
     .from("orders")
     .select("quoted_total_cents")
     .eq("id", payment.order_id)
     .maybeSingle()
   const quoted = typeof order?.quoted_total_cents === "number" ? order.quoted_total_cents : null
+  const ledger = ledgerProjection((rows ?? []) as LedgerRow[], quoted)
 
   await supabase
     .from("orders")
     .update({
-      deposit_paid_total_cents: deposit,
-      non_deposit_paid_total_cents: nonDeposit,
-      amount_paid_total_cents: paidTotal,
-      refund_total_cents: refundTotal,
-      ...(quoted !== null ? { balance_due_cents: Math.max(0, quoted - paidTotal) } : {}),
+      deposit_paid_total_cents: ledger.depositCents,
+      non_deposit_paid_total_cents: ledger.nonDepositCents,
+      amount_paid_total_cents: ledger.paidCents,
+      refund_total_cents: ledger.refundCents,
+      ...(ledger.balanceDueCents !== null ? { balance_due_cents: ledger.balanceDueCents } : {}),
       // 押金退光了就不再是"已验押金"的单。
-      ...(deposit <= 0 ? { deposit_status: "refunded" } : {}),
+      ...(ledger.depositCents <= 0 ? { deposit_status: "refunded" } : {}),
     })
     .eq("id", payment.order_id)
 
@@ -1178,6 +1207,8 @@ async function sendCustomerDepositNotifications(params: {
   updatedBookingId: string | null
   bookingSnapshot: CrmBookingSnapshot | null
   crmAssignedOrderNo?: string | null
+  /** Dollars paid at the lock: the $99 deposit, or 0 for a card on file. */
+  depositAmount?: number
 }): Promise<{
   bookingId?: string
   selfServiceLinkReady: boolean
@@ -1219,12 +1250,14 @@ async function sendCustomerDepositNotifications(params: {
     : await Promise.all([
         sendDepositConfirmationEmail({
           cardOnFile: params.session.mode === "setup",
+          depositAmount: params.depositAmount,
           recipientEmail: customerEmail,
           bookingId,
           selfServiceLink,
         }),
         sendDepositConfirmationSms({
           cardOnFile: params.session.mode === "setup",
+          depositAmount: params.depositAmount,
           recipientPhone: customerPhone,
           bookingId,
           selfServiceLink,
@@ -1248,6 +1281,8 @@ async function sendOpsDepositPaidNotification(params: {
   crmAssignedOrderNo?: string | null
   paymentIntentId?: string
   depositAmount?: number
+  /** The card kept for the late-cancel fee and the bill (card on file, or the card that paid the deposit). */
+  savedCard?: CrmCardOnFile | null
   customerNotification: {
     bookingId?: string
     selfServiceLink?: string
@@ -1295,6 +1330,8 @@ async function sendOpsDepositPaidNotification(params: {
   const travelUnknown = !travel || (travel.fee === null && !travel.waived)
   const travelText = travel ? travel.summary : "NOT SETTLED - lock travel step failed: check the address and run desk travel"
   const travelMark = travelUnknown ? "⚠ " : travel?.source === "quote" ? "(not measured) " : ""
+  // A wallet here means Apple Pay / Google Pay were still offered (STRIPE_DEPOSIT_PMC_ID unset).
+  const savedCardText = describeSavedCard(params.savedCard) || "N/A"
 
   const lines = [
     "Deposit payment completed for Real Hibachi.",
@@ -1311,6 +1348,7 @@ async function sendOpsDepositPaidNotification(params: {
     `Travel: ${travelMark}${travelText}`,
     `Guests: adults=${guestAdults}, kids=${guestKids}`,
     `Deposit Amount: ${depositAmountText}`,
+    `Saved Card: ${savedCardText}`,
     `Self-Service Link: ${selfServiceLink}`,
   ]
 
@@ -1329,6 +1367,7 @@ async function sendOpsDepositPaidNotification(params: {
     `<p><strong>Travel:</strong> ${escapeHtml(`${travelMark}${travelText}`)}</p>`,
     `<p><strong>Guests:</strong> adults=${guestAdults}, kids=${guestKids}</p>`,
     `<p><strong>Deposit Amount:</strong> ${depositAmountText}</p>`,
+    `<p><strong>Saved Card:</strong> ${escapeHtml(savedCardText)}</p>`,
     selfServiceLink === "N/A"
       ? "<p><strong>Self-Service Link:</strong> N/A</p>"
       : `<p><strong>Self-Service Link:</strong> <a href="${selfServiceLink}">${selfServiceLink}</a></p>`,
@@ -1605,6 +1644,7 @@ export async function POST(request: NextRequest) {
         paymentIntentId: result.paymentIntentId,
         depositAmount: result.depositAmount,
         cardOnFile: result.cardOnFile ?? undefined,
+        savedCard: result.depositCard ?? undefined,
         travel: result.lockTravel ?? undefined,
         quotedClosedTier: quoted.closedTier,
         quotedLadder: quoted.ladder,
@@ -1689,6 +1729,7 @@ export async function POST(request: NextRequest) {
         updatedBookingId: result.updatedBookingId,
         bookingSnapshot: result.bookingSnapshot,
         crmAssignedOrderNo: crmAssignedOrderNo ?? null,
+        depositAmount: result.depositAmount,
       })
       const opsNotification = await sendOpsDepositPaidNotification({
         session,
@@ -1697,6 +1738,7 @@ export async function POST(request: NextRequest) {
         crmAssignedOrderNo: crmAssignedOrderNo ?? null,
         paymentIntentId: result.paymentIntentId,
         depositAmount: result.depositAmount,
+        savedCard: result.cardOnFile ?? result.depositCard,
         customerNotification,
         lockTravel: result.lockTravel,
       })

@@ -21,7 +21,10 @@ export type CrmBookingSnapshot = {
   deposit_amount?: number | null
 }
 
-/** What the webhook read off a setup-mode Checkout session (card saved, nothing charged). */
+/**
+ * A saved card, as the webhook read it: off a setup-mode Checkout session (D-1006-04, card saved, nothing
+ * charged) or off the PaymentIntent of the $99 lock deposit (owner 2026-12-01, card saved for later charges).
+ */
 export type CrmCardOnFile = {
   setupIntentId?: string
   customerId?: string
@@ -29,6 +32,8 @@ export type CrmCardOnFile = {
   brand?: string
   last4?: string
   funding?: "credit" | "debit" | "prepaid" | "unknown"
+  /** "apple_pay" / "google_pay" when the card came out of a wallet; for the ops email, not sent to the CRM. */
+  wallet?: string
 }
 
 export type CrmDepositPaidEventEnvelope = {
@@ -66,7 +71,10 @@ export type CrmDepositPaidEventEnvelope = {
       quoted_ladder?: boolean
     }
     notes?: string
-    /** D-1006-04: the date was locked with a card on file ($0 charged); the CRM order keeps it for the day-of charge. */
+    /**
+     * The saved card the CRM order keeps for later charges: the card on file of a $0 lock (D-1006-04), or
+     * the card that paid the $99 lock deposit (owner 2026-12-01), saved for the late-cancel fee and the bill.
+     */
     card_on_file?: {
       stripe_customer_id?: string
       stripe_payment_method_id?: string
@@ -508,6 +516,11 @@ export function buildDepositPaidEventEnvelope(params: {
   source?: string
   /** Present when the session saved a card instead of taking a deposit (D-1006-04). */
   cardOnFile?: CrmCardOnFile
+  /**
+   * The card saved with a paid lock deposit ($99, owner 2026-12-01). The payment stays a "deposit" for its
+   * amount; the card rides on the order exactly as a card on file does.
+   */
+  savedCard?: CrmCardOnFile
   /** Travel and the standard address, settled as the lock completed (lib/lock-travel.ts). */
   travel?: LockTravel
   /** The lead came in before the 10-14 tier closed, so its quote had the tier (D-1102-01). */
@@ -562,6 +575,8 @@ export function buildDepositPaidEventEnvelope(params: {
     amountFromStripeSession(params.session) ??
     (typeof params.booking?.deposit_amount === "number" ? params.booking.deposit_amount : undefined)
   const cardOnFile = params.cardOnFile
+  // The card the order keeps: the card on file of a $0 lock, else the one that paid the deposit.
+  const keptCard = cardOnFile ?? params.savedCard
   // Card on file: $0 by design; the SetupIntent stands in for the payment id.
   const amountCents = cardOnFile ? 0 : toAmountCents(depositAmount ?? undefined)
 
@@ -630,14 +645,16 @@ export function buildDepositPaidEventEnvelope(params: {
             : asString(params.booking?.special_requests) ??
               (cardOnFile
                 ? "Date locked with a card on file (nothing charged) via Stripe Checkout on website."
-                : "Deposit paid via Stripe Checkout on website."),
-        card_on_file: cardOnFile
+                : keptCard
+                  ? "Deposit paid via Stripe Checkout on website; the card is saved for later charges."
+                  : "Deposit paid via Stripe Checkout on website."),
+        card_on_file: keptCard
           ? {
-              stripe_customer_id: cardOnFile.customerId,
-              stripe_payment_method_id: cardOnFile.paymentMethodId,
-              brand: cardOnFile.brand,
-              last4: cardOnFile.last4,
-              funding: cardOnFile.funding,
+              stripe_customer_id: keptCard.customerId,
+              stripe_payment_method_id: keptCard.paymentMethodId,
+              brand: keptCard.brand,
+              last4: keptCard.last4,
+              funding: keptCard.funding,
             }
           : undefined,
       },

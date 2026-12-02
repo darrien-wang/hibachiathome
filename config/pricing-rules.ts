@@ -81,9 +81,20 @@ export const MINIMUM_SPEND = 599
 /** Historic $19.90 deposit. Since 2026-10-06 (D-1006-04) the date is locked with a card on file and
  *  nothing is charged; this stays for v1 ledger math only. Customer-facing copy must not quote it. */
 export const DEPOSIT_AMOUNT = 19.9
-/** Lock-the-date terms (D-1006-04): free to change or cancel up to this many hours before the party. */
+/**
+ * The deposit the lock charges (owner 2026-12-01, bookings made from LOCK_DEPOSIT_FROM). It comes off the
+ * party total, moves with a date change made FREE_CHANGE_HOURS or more ahead, and is not refunded when the
+ * party is cancelled. The card that paid it stays on file for the late-cancel fee and the bill after the party.
+ */
+export const LOCK_DEPOSIT = 99
+/** First Pacific day a booking locks with LOCK_DEPOSIT. Card-on-file bookings from before keep their terms. */
+export const LOCK_DEPOSIT_FROM = "2026-12-02"
+/** Date changes are free with at least this many hours' notice; so was cancelling, for card-on-file bookings (D-1006-04). */
 export const FREE_CHANGE_HOURS = 48
-/** Charged to the card on file when a party is cancelled inside FREE_CHANGE_HOURS. Not a selling point. */
+/**
+ * Charged to the saved card when a party is cancelled inside FREE_CHANGE_HOURS. A LOCK_DEPOSIT booking keeps
+ * its deposit on top of it ($198 in all); a card-on-file booking from before pays only this. Not a selling point.
+ */
 export const LATE_CANCEL_FEE = 99
 
 /**

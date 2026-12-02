@@ -155,6 +155,51 @@ test("cancel · inside 48 hours the $99 is the owner's call: said, recorded, not
   assert.deepEqual(db.writes.filter((w) => w.table === "payments"), [])
 })
 
+// The $99 deposit (owner 2026-12-01, bookings from 2026-12-02): the deposit is kept whenever the party is
+// cancelled, and inside 48 hours the saved card may be charged $99 more ($198 in all). The system still
+// charges and refunds nothing; it says which terms apply.
+const DEPOSIT_BOOKING = { created_at: "2030-11-01T18:00:00Z", deposit_paid_total_cents: 9900, amount_paid_total_cents: 9900, stripe_payment_method_id: "pm_test" }
+
+test("cancel · a $99 deposit booking: the deposit is kept, and inside 48 hours $99 more is the owner's call", async () => {
+  const far = ok(await cancelOrder(world({ order: DEPOSIT_BOOKING }) as never, { orderId: ORDER_ID, reason: REASON, actor: "desk:owner", dryRun: true, now: FOUR_DAYS_OUT }))
+  assert.equal(far.terms, "deposit_99")
+  assert.equal(far.lateFeeNote, null)
+  assert.deepEqual(far.warnings, ["押金 $99 按新规（12/2 起的单）取消不退，系统也不会退。"])
+
+  const db = world({ order: DEPOSIT_BOOKING })
+  const { send } = sender()
+  const near = ok(await cancelOrder(db as never, { orderId: ORDER_ID, reason: REASON, actor: "desk:owner", now: THIRTY_HOURS_OUT, send }))
+  assert.equal(
+    near.lateFeeNote,
+    "离派对只有 30 小时（不到 48 小时）：这单是 12/2 起交 $99 押金的单，按新规押金不退，还可以从留存卡再扣 $99（一共 $198），系统没有扣，扣不扣由老板定。",
+  )
+  const meta = db.tables.order_events[0].metadata as Row
+  assert.deepEqual([meta.cancel_terms, meta.deposit_cents, meta.within_48h, meta.late_fee], ["deposit_99", 9900, true, "not_charged_owner_decides"])
+  assert.deepEqual(db.writes.filter((w) => w.table === "payments"), [], "nothing charged, nothing refunded")
+  assert.deepEqual(cancelDoneLines(near).slice(-2), [
+    "⚠ 离派对只有 30 小时（不到 48 小时）：这单是 12/2 起交 $99 押金的单，按新规押金不退，还可以从留存卡再扣 $99（一共 $198），系统没有扣，扣不扣由老板定。",
+    "⚠ 押金 $99 按新规（12/2 起的单）取消不退，系统也不会退。",
+  ])
+
+  // Money beyond the deposit (part of the bill paid early) is still the owner's call to refund.
+  const paidMore = world({ order: { ...DEPOSIT_BOOKING, amount_paid_total_cents: 50000 } })
+  assert.deepEqual(ok(await cancelOrder(paidMore as never, { orderId: ORDER_ID, reason: REASON, actor: "desk:owner", dryRun: true, now: FOUR_DAYS_OUT })).warnings, [
+    "押金 $99 按新规（12/2 起的单）取消不退，系统也不会退。",
+    "押金之外已经收过 $401.00，系统不会自动退，退不退由老板定。",
+  ])
+})
+
+test("cancel · a card-on-file booking from before 12/2 keeps its terms: free past 48 hours, $99 inside", async () => {
+  const cardOnFile = { created_at: "2026-11-20T18:00:00Z", deposit_paid_total_cents: 0, amount_paid_total_cents: 0, stripe_payment_method_id: "pm_old" }
+  const far = ok(await cancelOrder(world({ order: cardOnFile }) as never, { orderId: ORDER_ID, reason: REASON, actor: "desk:owner", dryRun: true, now: FOUR_DAYS_OUT }))
+  assert.deepEqual([far.terms, far.lateFeeNote, far.warnings], ["card_on_file", null, []])
+  const db = world({ order: cardOnFile })
+  const near = ok(await cancelOrder(db as never, { orderId: ORDER_ID, reason: REASON, actor: "desk:owner", now: THIRTY_HOURS_OUT, send: sender().send }))
+  assert.equal(near.lateFeeNote, "离派对只有 30 小时（不到 48 小时）：按政策可以收 $99 取消费，系统没有扣，收不收由老板定。")
+  assert.deepEqual(near.warnings, [])
+  assert.equal((db.tables.order_events[0].metadata as Row).cancel_terms, "card_on_file")
+})
+
 test("cancel · the 48 hours are measured on the Pacific clock, not on the column read as UTC", async () => {
   // event_start says 17:30+00, the party is at 01:30Z. 46 hours before the stored
   // value is still 54 hours before the party: no late-fee line.

@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import type Stripe from "stripe"
 import { sendSupportNotificationEmail } from "@/lib/ops-notifications"
 import { survivorOf, withMergedInto } from "@/lib/merged-leads"
+import { LOCK_DEPOSIT_POLICY } from "@/lib/lock-deposit"
 
 // We were blind to declines until the customer told us.
 //
@@ -25,6 +26,10 @@ import { survivorOf, withMergedInto } from "@/lib/merged-leads"
 // setup-mode Checkout) a decline at the lock step is a setup_intent failure,
 // not a payment failure - and "no valid card, no booking" was a rule nobody
 // could act on because the decline never reached anyone.
+//
+// 2026-12-02: the lock charges a $99 deposit again (owner 2026-12-01), so a
+// decline there is a payment_intent failure whose metadata carries the lock
+// marker (lib/lock-deposit.ts); it is told apart from a balance payment.
 
 export const FAILURE_EVENT_TYPES = [
   "payment_intent.payment_failed",
@@ -56,6 +61,8 @@ interface FailureFacts {
   objectId: string
   /** The card was being saved to lock the date (setup mode), not charged. */
   setup?: boolean
+  /** The $99 deposit that locks the date was being charged (payment mode, from 2026-12-02). */
+  lockDeposit?: boolean
 }
 
 function str(value: unknown): string | null {
@@ -102,6 +109,8 @@ export function readFailure(event: Stripe.Event): FailureFacts | null {
       leadId: str(metadata.lead_id),
       orderId: str(metadata.order_id),
       objectId: pi.id,
+      // /api/deposit/start puts the lock marker (and lead_id) on the PaymentIntent.
+      lockDeposit: metadata.deposit_policy === LOCK_DEPOSIT_POLICY,
     }
   }
 
@@ -146,6 +155,7 @@ export function readFailure(event: Stripe.Event): FailureFacts | null {
       leadId: str(metadata.lead_id),
       orderId: str(metadata.order_id),
       objectId: charge.id,
+      lockDeposit: metadata.deposit_policy === LOCK_DEPOSIT_POLICY,
     }
   }
 
@@ -313,22 +323,32 @@ export async function handlePaymentFailure(
     const appBase = process.env.NEXT_PUBLIC_BASE_URL ?? "https://www.realhibachi.com"
     const link = lead ? `${appBase}/admin?tab=leads&lead=${lead.id}` : `${appBase}/admin?tab=orders`
 
-    // A setup failure is a decline at the lock step: the order does not exist
-    // yet unless an earlier card already went through (alreadyPaid = locked).
+    // A setup failure, or a declined $99 lock deposit, is a decline at the lock
+    // step: the order does not exist yet unless an earlier card already went
+    // through (alreadyPaid = locked).
+    const atLock = facts.setup || facts.lockDeposit
     const verdict = facts.setup
       ? alreadyPaid
         ? `ALREADY LOCKED - ${order?.order_no ?? "this order"} already has a card on file. Nothing to do unless they say they are changing cards.`
         : "CARD NOT SAVED - their card was declined while locking the date, so there is no booking. Text them while they are still on the page and ask them to try another card: the same lock link works (every click opens a fresh Stripe page). No valid card, no booking (owner 2026-10-06) - do not book by hand or take the money another way."
-      : alreadyPaid
-        ? `ALREADY PAID - ${order?.order_no ?? "this order"} has its deposit. This is a retry of a payment we do not need. Do not send another payment link. Stripe Link retries a backup card within 24h; if a duplicate ${amount} lands, refund it.`
-        : "NOT PAID - they were trying to pay and could not. Text them while they are still on the page and ask them to try another card. Card only: no valid card, no booking (owner 2026-10-06) - do not book by hand or take the money another way."
+      : facts.lockDeposit
+        ? alreadyPaid
+          ? `ALREADY LOCKED - ${order?.order_no ?? "this order"} is already locked. Nothing to do unless they are booking a second party; if a second ${amount} deposit lands for the same party, refund it.`
+          : `DEPOSIT NOT PAID - their card was declined paying the ${amount} deposit that locks the date, so there is no booking. Text them while they are still on the page and ask them to try another card: the same lock link works (every click opens a fresh Stripe page). No valid card, no booking (owner 2026-10-06) - do not book by hand or take the money another way.`
+        : alreadyPaid
+          ? `ALREADY PAID - ${order?.order_no ?? "this order"} has its deposit. This is a retry of a payment we do not need. Do not send another payment link. Stripe Link retries a backup card within 24h; if a duplicate ${amount} lands, refund it.`
+          : "NOT PAID - they were trying to pay and could not. Text them while they are still on the page and ask them to try another card. Card only: no valid card, no booking (owner 2026-10-06) - do not book by hand or take the money another way."
 
     await sendSupportNotificationEmail({
-      subject: facts.setup
-        ? `Card declined at lock: ${who}${alreadyPaid ? " (already locked)" : ""}`
+      subject: atLock
+        ? `Card declined at lock: ${who}${facts.lockDeposit ? ` · ${amount}` : ""}${alreadyPaid ? " (already locked)" : ""}`
         : `Payment declined: ${who} · ${amount}${alreadyPaid ? " (already paid)" : ""}`,
       text: [
-        facts.setup ? `${who}'s card was declined while locking the date.` : `${who} had ${amount} declined.`,
+        facts.setup
+          ? `${who}'s card was declined while locking the date.`
+          : facts.lockDeposit
+            ? `${who}'s card was declined paying the ${amount} deposit that locks the date.`
+            : `${who} had ${amount} declined.`,
         `Reason: ${reason}`,
         `Card: ${describeCard(facts)}`,
         `Phone: ${prettyPhone(facts.phone ?? lead?.phone ?? null)}`,
@@ -340,7 +360,11 @@ export async function handlePaymentFailure(
         link,
       ].join("\n"),
       html: [
-        facts.setup ? `<p><strong>${who}</strong>'s card was declined while locking the date.</p>` : `<p><strong>${who}</strong> had <strong>${amount}</strong> declined.</p>`,
+        facts.setup
+          ? `<p><strong>${who}</strong>'s card was declined while locking the date.</p>`
+          : facts.lockDeposit
+            ? `<p><strong>${who}</strong>'s card was declined paying the <strong>${amount}</strong> deposit that locks the date.</p>`
+            : `<p><strong>${who}</strong> had <strong>${amount}</strong> declined.</p>`,
         `<p>Reason: ${reason}<br/>Card: ${describeCard(facts)}<br/>`,
         `Phone: ${prettyPhone(facts.phone ?? lead?.phone ?? null)}<br/>`,
         `Email: ${facts.email ?? lead?.email ?? "unknown"}<br/>`,

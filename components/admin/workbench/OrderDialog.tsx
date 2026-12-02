@@ -31,6 +31,7 @@ import {
   type OrderRow,
   type UpdateRequest,
   lockLabel,
+  savedCardLabel,
   isPlainEnter,
 } from "./helpers"
 import type { ChefSummary, OrderAssignment } from "./chef-types"
@@ -801,6 +802,10 @@ export function OrderDialog({
                   ...((o.deposit_paid_total_cents ?? 0) > 0 || !o.stripe_payment_method_id
                     ? [{ label: `已收押金${deposit?.paid_at ? ` · ${stamp(deposit.paid_at)}` : ""}`, value: `− ${money(o.deposit_paid_total_cents)}` }]
                     : [{ label: `${lockLabel(o)}${o.card_on_file_at ? ` · ${stamp(o.card_on_file_at)}` : ""}`, value: "$0 · 派对后扣", muted: true }]),
+                  // 12/2 起锁单收 $99 押金，付押金的卡同时存下来：48h 内取消再扣的 $99、派对后刷卡都从这张卡扣。
+                  ...((o.deposit_paid_total_cents ?? 0) > 0 && savedCardLabel(o)
+                    ? [{ label: `${savedCardLabel(o)}${o.card_on_file_at ? ` · ${stamp(o.card_on_file_at)}` : ""}`, value: "取消费 / 尾款可扣", muted: true }]
+                    : []),
                   ...(otherPaid > 0 ? [{ label: "其他已收", value: `− ${money(otherPaid)}` }] : []),
                   ...(travel ? [{ label: `含路费（发票）${travel.manual ? " · 手动" : travel.miles != null ? ` · ${Math.round(travel.miles)} 英里` : ""}`, value: `$${travel.fee}`, muted: true }] : []),
                 ]}

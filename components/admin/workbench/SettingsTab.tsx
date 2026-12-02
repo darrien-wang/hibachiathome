@@ -343,7 +343,11 @@ export function SettingsTab({
               ["小孩 / 周中", `$${code.child} / $${code.child_weekday}`],
               ["起订", `$${code.minimum_spend}`],
               [
-                "锁日期（10-06 起 · 留卡不收钱）",
+                `锁日期（${String(code.deposit_from ?? "2026-12-02").slice(5).replace("-", "/")} 起 · 收 $${Number(code.deposit ?? 99)} 押金，抵总价）`,
+                `${Number(code.free_change_hours ?? 48)}h 外改期免费（押金跟着挪）· 取消押金不退 · ${Number(code.free_change_hours ?? 48)}h 内取消再从留存卡扣 $${Number(code.late_cancel_fee ?? 99)}`,
+              ],
+              [
+                "之前留卡不收钱的老单（10-06 起）",
                 `${Number(code.free_change_hours ?? 48)}h 外改期/取消免费 · ${Number(code.free_change_hours ?? 48)}h 内从留存卡扣 $${Number(code.late_cancel_fee ?? 99)}`,
               ],
               ["卡费（只对 v1 · 10-05 及之前建的单）", `${Number(code.card_surcharge_rate) * 100}%`],

@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { LATE_CANCEL_FEE } from "@/config/pricing-rules"
 import { notifyRemovedChefs, partyLabelZh, type ChefNoticeResult } from "@/lib/chef-notify"
 import { wallToInstant } from "@/lib/first-response"
+import { cancelTermsOf, type CancelTerms } from "@/lib/lock-deposit"
 import type { SendSmsResult } from "@/lib/sms-thread"
 
 // Cancel an order (order-flow rebuild 2026-11-11, D-1111-03).
@@ -24,6 +26,11 @@ import type { SendSmsResult } from "@/lib/sms-thread"
 // It never charges anything. Inside 48 hours the policy allows a $99 fee
 // (D-1006-04): the result says so and leaves the decision to the owner.
 // Nothing is refunded either; money already taken is named for him to settle.
+// A booking made under the $99 deposit (owner 2026-12-01, from 2026-12-02)
+// keeps its deposit whenever it is cancelled, and inside 48 hours the fee is
+// $99 more on the saved card ($198 in all); the notes say which terms apply
+// (lib/lock-deposit.ts cancelTermsOf). Card-on-file bookings from before keep
+// theirs: free up to 48 hours, $99 inside.
 //
 // `dryRun` reads and plans: no write, no text. An order that is already
 // cancelled is finished rather than refused - chefs still on it are told and
@@ -44,6 +51,9 @@ type OrderRow = {
   event_address: string | null
   order_status: string | null
   amount_paid_total_cents: number | null
+  /** The deposit in the ledger: $99 for a booking under the deposit terms, 0 for a card on file. */
+  deposit_paid_total_cents?: number | null
+  created_at?: string | null
   source_metadata: Record<string, unknown> | null
 }
 type AssignmentRow = { id: string; staff_member_id: string; assignment_role: string | null; pay_settled_at: string | null; settled_at: string | null }
@@ -65,6 +75,8 @@ export type CancelOutcome = {
   reason: string
   hoursToParty: number | null
   within48h: boolean
+  /** Which cancellation terms the booking was made under (lib/lock-deposit.ts). */
+  terms: CancelTerms
   /** Set inside 48 hours: the $99 is the owner's call, the system charges nothing. */
   lateFeeNote: string | null
   assignmentsCancelled: number
@@ -76,6 +88,8 @@ export type CancelFailure = { ok: false; status: number; error: string }
 
 const digits10 = (phone: string | null | undefined) => String(phone ?? "").replace(/\D/g, "").slice(-10)
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`
+/** "$99" for whole dollars, else "$19.90". */
+const usd = (cents: number) => (cents % 100 === 0 ? `$${cents / 100}` : money(cents))
 
 export async function cancelOrder(
   supabase: SupabaseClient,
@@ -98,7 +112,8 @@ export async function cancelOrder(
   const orderNo = (input.orderNo ?? "").trim()
   if (!UUID.test(orderId) && !ORDER_NO.test(orderNo)) return { ok: false, status: 400, error: "orderId or orderNo required" }
 
-  const columns = "id, order_no, customer_name, customer_phone, event_start, event_address, order_status, amount_paid_total_cents, source_metadata"
+  const columns =
+    "id, order_no, customer_name, customer_phone, event_start, event_address, order_status, amount_paid_total_cents, deposit_paid_total_cents, created_at, source_metadata"
   const found = UUID.test(orderId)
     ? await supabase.from("orders").select(columns).eq("id", orderId).maybeSingle()
     : await supabase.from("orders").select(columns).eq("order_no", orderNo).maybeSingle()
@@ -119,13 +134,25 @@ export async function cancelOrder(
   const start = order.event_start ? wallToInstant(order.event_start) : NaN
   const hoursToParty = Number.isFinite(start) ? Math.round(((start - now) / 3600_000) * 10) / 10 : null
   const within48h = hoursToParty !== null && hoursToParty < LATE_CANCEL_HOURS
-  const lateFeeNote = within48h
-    ? `${hoursToParty! >= 0 ? `离派对只有 ${Math.round(hoursToParty!)} 小时` : `派对时间已经过了 ${Math.round(-hoursToParty!)} 小时`}（不到 ${LATE_CANCEL_HOURS} 小时）：按政策可以收 $99 取消费，系统没有扣，收不收由老板定。`
-    : null
+  const terms = cancelTermsOf(order)
+  const paid = Math.max(0, Number(order.amount_paid_total_cents ?? 0))
+  const deposit = Math.max(0, Number(order.deposit_paid_total_cents ?? 0))
+  const fee = `$${LATE_CANCEL_FEE}`
+  const when = within48h
+    ? `${hoursToParty! >= 0 ? `离派对只有 ${Math.round(hoursToParty!)} 小时` : `派对时间已经过了 ${Math.round(-hoursToParty!)} 小时`}（不到 ${LATE_CANCEL_HOURS} 小时）`
+    : ""
+  const lateFeeNote = !within48h
+    ? null
+    : terms === "deposit_99"
+      ? `${when}：这单是 12/2 起交 ${usd(deposit)} 押金的单，按新规押金不退，还可以从留存卡再扣 ${fee}（一共 ${usd(deposit + LATE_CANCEL_FEE * 100)}），系统没有扣，扣不扣由老板定。`
+      : `${when}：按政策可以收 ${fee} 取消费，系统没有扣，收不收由老板定。`
 
   const warnings: string[] = []
-  const paid = Math.max(0, Number(order.amount_paid_total_cents ?? 0))
-  if (paid > 0) warnings.push(`这单已经收过 ${money(paid)}，系统不会自动退，退不退由老板定。`)
+  if (terms === "deposit_99") {
+    // The deposit is kept whenever a deposit-terms booking is cancelled; only money beyond it is the owner's call.
+    warnings.push(`押金 ${usd(deposit)} 按新规（12/2 起的单）取消不退，系统也不会退。`)
+    if (paid > deposit) warnings.push(`押金之外已经收过 ${money(paid - deposit)}，系统不会自动退，退不退由老板定。`)
+  } else if (paid > 0) warnings.push(`这单已经收过 ${money(paid)}，系统不会自动退，退不退由老板定。`)
   const paidEarly = assignments.filter((a) => a.pay_settled_at || a.settled_at)
   if (paidEarly.length) warnings.push(`有 ${paidEarly.length} 位师傅这场的工钱已经结过（提前结算），取消后要在下一期结算里扣回。`)
 
@@ -184,6 +211,7 @@ export async function cancelOrder(
     reason,
     hoursToParty,
     within48h,
+    terms,
     lateFeeNote,
     assignmentsCancelled: assignments.length,
     lead: leadPlan,
@@ -224,6 +252,9 @@ export async function cancelOrder(
       hours_to_party: hoursToParty,
       within_48h: within48h,
       late_fee: within48h ? "not_charged_owner_decides" : null,
+      // deposit_99: the deposit is kept and the late fee comes on top; card_on_file: free to 48 h, $99 inside.
+      cancel_terms: terms,
+      deposit_cents: deposit,
       assignments_cancelled: assignments.length,
       chefs: told,
       lead_id: leadPlan?.id ?? null,

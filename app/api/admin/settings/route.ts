@@ -11,6 +11,8 @@ import {
   GUESTS_PER_CHEF,
   GUEST_TIERS,
   LATE_CANCEL_FEE,
+  LOCK_DEPOSIT,
+  LOCK_DEPOSIT_FROM,
   MINIMUM_SPEND,
   CLOSED_PARTY_LADDER,
   PARTY_LADDER_CLOSED_AT,
@@ -45,8 +47,11 @@ function codeConfig() {
     child: GUEST_TIERS.child.price,
     child_weekday: GUEST_TIERS.child.weekdayPrice,
     minimum_spend: MINIMUM_SPEND,
-    // D-1006-04 (2026-10-06): the date is locked with a card on file, nothing charged.
-    deposit: 0,
+    // Owner 2026-12-01: the lock charges a $99 deposit from deposit_from on (it comes off the total, is kept
+    // on a cancellation, and inside free_change_hours late_cancel_fee comes on top). Card-on-file bookings
+    // from before (D-1006-04, $0) keep their terms: free to cancel up to free_change_hours, late_cancel_fee inside.
+    deposit: LOCK_DEPOSIT,
+    deposit_from: LOCK_DEPOSIT_FROM,
     free_change_hours: FREE_CHANGE_HOURS,
     late_cancel_fee: LATE_CANCEL_FEE,
     // v1 terms only (orders created before pricing_terms_v2_from): the 4% on card.

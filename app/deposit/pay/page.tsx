@@ -5,7 +5,8 @@ import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { AlertCircle, CalendarCheck, Check, Loader2, Lock, MessageSquare } from "lucide-react"
 import { getBookingDetails } from "@/app/actions/booking"
-import { calcSimpleEstimate, checkWeekdayEligibility } from "@/config/pricing-rules"
+import { calcSimpleEstimate, checkWeekdayEligibility, FREE_CHANGE_HOURS, LATE_CANCEL_FEE, LOCK_DEPOSIT } from "@/config/pricing-rules"
+import { LOCK_CHANGE_TERMS, restAfterDeposit } from "@/lib/lock-deposit"
 import { phone, smsHref } from "@/config/site"
 import { normalizeRhBookingNumber, shouldUseRhBookingNumbers } from "@/lib/booking-number"
 import { formatUiDate, formatUiDateShort } from "@/lib/date-display"
@@ -494,8 +495,10 @@ function DepositPaymentPageInner() {
     booking.estimate_low > 0 &&
     booking.estimate_high >= booking.estimate_low
 
-  // D-1006-04: the date is locked with a card on file; nothing is charged today.
-  const depositAmount = 0
+  // Owner 2026-12-01 (bookings from 2026-12-02): the lock charges a $99 deposit
+  // that comes off the total; the server charges its own constant, this one is
+  // for the page and the deposit_started event.
+  const depositAmount = LOCK_DEPOSIT
   // An owner-signed agreed total (the "协议总价" link) is what the customer was
   // quoted by text, and it is what the server locks in at payment. Until
   // 2026-09-18 this page still showed the standard rate, so a customer who
@@ -751,7 +754,7 @@ function DepositPaymentPageInner() {
         </div>
         <h1 className="font-serif text-[28px] font-extrabold leading-[1.1] text-ink sm:text-[34px]">Lock your date</h1>
         <p className="mt-2 text-base text-clay-700">
-          Card on file, nothing charged today. Your chef is yours for the date.
+          A ${depositAmount} deposit locks it, and it comes off your total. Your chef is yours for the date.
         </p>
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-x-[18px] gap-y-2 rounded-[28px] bg-cream px-5 py-4 text-base text-ink">
@@ -874,15 +877,20 @@ function DepositPaymentPageInner() {
         <div className="mt-6 rounded-[28px] bg-cream px-5 py-4 text-left text-sm text-ink">
           <p className="font-semibold">How you can pay</p>
           <p className="mt-1 text-clay-700">
-            Your quote is the cash price, sales tax included. Pay your chef in cash on the day and that&apos;s the whole bill.
+            Your quote is the cash price, sales tax included. The ${depositAmount} deposit you pay today comes off it; pay your chef
+            the rest in cash on the day and that&apos;s the whole bill.
           </p>
           <ul className="mt-2 space-y-1">
             <li>
-              <span className="font-semibold">Cash on the day</span> — {money(cashEstimate)}
+              <span className="font-semibold">Deposit today</span> — {money(depositAmount)}, comes off your total
             </li>
             <li>
-              <span className="font-semibold">Credit card</span> — {money(cashEstimate)} + sales tax for your address + card processing
-              (3%). We&apos;ll show the exact total once your menu is set and charge your card after the party.
+              <span className="font-semibold">Cash on the day</span> — {money(restAfterDeposit(cashEstimate, depositAmount))}
+            </li>
+            <li>
+              <span className="font-semibold">Credit card</span> — {money(restAfterDeposit(cashEstimate, depositAmount))} + sales tax for
+              your address + card processing (3%). We&apos;ll show the exact total once your menu is set and charge your card after the
+              party.
             </li>
           </ul>
           <p className="mt-2 text-xs text-clay-600">
@@ -892,7 +900,7 @@ function DepositPaymentPageInner() {
           <p className="mt-1 text-xs text-clay-600">
             Gratuity isn&apos;t included — 20–25% is customary and all of it goes to your chef. Add it to the card or tip in person.
           </p>
-          <p className="mt-1 text-xs text-clay-600">Nothing is charged today. Change or cancel free up to 48 hours before; $99 inside 48 hours.</p>
+          <p className="mt-1 text-xs text-clay-600">{LOCK_CHANGE_TERMS}</p>
         </div>
 
         <div className="mt-6 rounded-2xl border border-clay-600/20 bg-white px-4 py-3 text-left text-sm text-ink">
@@ -941,18 +949,18 @@ function DepositPaymentPageInner() {
             "Tick the box above to continue"
           ) : (
             // No-break space keeps the "·" on the first line when this wraps on a phone.
-            `Lock ${ISO_DATE.test(effectiveDate) ? formatUiDateShort(effectiveDate, "the date") : "the date"} · nothing charged today`
+            `Lock ${ISO_DATE.test(effectiveDate) ? formatUiDateShort(effectiveDate, "the date") : "the date"} · $${depositAmount} deposit`
           )}
         </button>
         <p className="mt-3 text-sm text-clay-700">
-          Free to change or cancel up to 48 hours before.{" "}
+          Moving your date is free with {FREE_CHANGE_HOURS} hours&apos; notice.{" "}
           <a href={smsHref(QUESTION_SMS)} className="font-semibold text-flame-700 underline-offset-[3px] hover:underline">
             Questions? Text {phone.sms.dashed}
           </a>
         </p>
         <p className="mt-2 flex items-center justify-center gap-1.5 text-[13px] text-clay-600">
           <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-          Card saved securely by Stripe · nothing charged today
+          Paid securely through Stripe · comes off your total
         </p>
 
         {checkoutError ? (
@@ -968,7 +976,8 @@ function DepositPaymentPageInner() {
 }
 
 /** Bump when the wording below changes; it travels to Stripe metadata as `terms`. */
-const TERMS_VERSION = "2026-11-23.1"
+// 2026-12-02.1: the $99 deposit (owner 2026-12-01) - Cancellation and Weather rewritten.
+const TERMS_VERSION = "2026-12-02.1"
 
 /**
  * 派对条款。老板 2026-11-16 加：服务 2 小时/超时、等待、桌布蜡烛；同日老板同意按同行
@@ -1022,13 +1031,17 @@ function PartyTerms() {
         tell the chef on the spot and text us within 48 hours so we can make it right. Please reach us before disputing a
         charge with your bank.
       </Term>
-      <Term title="Cancellation">
-        nothing is charged today. Tell us at least 48 hours before your event to cancel or reschedule for free;
-        cancellations inside 48 hours are charged a $99 fee to the card on file.
+      <Term title="Deposit and cancellation">
+        the ${LOCK_DEPOSIT} deposit you pay today locks your date and comes off your party total. Moving your date is free with at
+        least {FREE_CHANGE_HOURS} hours&apos; notice, and the deposit moves to the new date. The deposit isn&apos;t refundable if
+        you cancel, and cancelling inside {FREE_CHANGE_HOURS} hours of your event adds a ${LATE_CANCEL_FEE} fee. The card you pay
+        the deposit with stays on file with Stripe for that fee, and for the rest of your total after the party if you pay by
+        card.
       </Term>
       <Term title="Weather">
         cooking is outdoors. If rain is in the forecast we recommend a 10&apos;x10&apos; pop-up tent over the chef&apos;s
-        station — we do not supply tents. Weather cancellations with 48+ hours notice are free.
+        station — we do not supply tents. Moving your date for weather is free with {FREE_CHANGE_HOURS}+ hours&apos; notice, and
+        your deposit moves with it.
       </Term>
       <Term title="Liability">
         Real Hibachi LLC is insured. Our total liability for a party is limited to what you paid for it, except for harm
