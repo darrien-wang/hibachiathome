@@ -102,6 +102,6 @@ Los niños de 5 a 12 años reciben media porción. ¿Quieren más? Las porciones
   {
     question: "¿Cuál es la política de cancelación?",
     answer:
-      "Nuestra política de cancelación incluye estos términos:\n\n- Con al menos 48 horas de anticipación puedes cambiar la fecha sin ningún costo\n- Si cancelas, lo que pagaste para asegurar la fecha no se devuelve\n- Si cancelas dentro de las 48 horas se cobra además un cargo de $99 a la tarjeta con la que pagaste\n- Para días de lluvia, considera una carpa de 10'x10' sobre la estación del chef — la pones tú, nosotros no suministramos carpas\n- Si necesitas cambiar la fecha por clima, avísanos con al menos 48 horas de anticipación",
+      "Nuestra política de cancelación incluye estos términos:\n\n- Con al menos 48 horas de anticipación puedes cambiar la fecha sin ningún costo\n- Si cancelas, lo que pagaste para asegurar la fecha no se devuelve\n- Si cancelas dentro de las 48 horas se cobra además un cargo de $190 a la tarjeta con la que pagaste\n- Para días de lluvia, considera una carpa de 10'x10' sobre la estación del chef — la pones tú, nosotros no suministramos carpas\n- Si necesitas cambiar la fecha por clima, avísanos con al menos 48 horas de anticipación",
   },
 ]

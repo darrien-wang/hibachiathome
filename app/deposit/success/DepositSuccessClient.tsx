@@ -61,7 +61,7 @@ function formatCurrency(value: number, currency: string) {
   }).format(value)
 }
 
-/** "$99", "$19.90". */
+/** "$190", "$9.90". */
 function dollars(value: number): string {
   return `$${Number.isInteger(value) ? value : value.toFixed(2)}`
 }
@@ -395,7 +395,7 @@ export default function DepositSuccessClient({
   const clock = formatClock(initialEventTime)
   const partyLine = [dateLine, clock, guestsLine, normalizeText(initialLocation)].filter(Boolean)
 
-  // The line under the buttons: a paid $99 deposit (from 2026-12-02) or a card on file from before.
+  // The line under the buttons: a paid lock deposit (from 2026-12-02) or a card on file from before.
   const resolvedPaid = state.stage === "resolved" && state.payload.paid ? state.payload : null
   const securedLine = !resolvedPaid
     ? "Secured by Stripe"
@@ -433,7 +433,7 @@ export default function DepositSuccessClient({
 
     const result = state.payload
     if (result.paid) {
-      // From 2026-12-02 the lock is a paid $99 deposit (the booking's deposit_amount). A checkout opened
+      // From 2026-12-02 the lock is a paid $9.90 deposit (the booking's deposit_amount). A checkout opened
       // before then can still finish as a card on file ($0) and keeps those words and terms.
       const deposit = typeof result.value === "number" && result.value > 0 ? result.value : 0
       return (

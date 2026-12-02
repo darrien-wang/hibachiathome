@@ -454,7 +454,7 @@ export function OrderDialog({
     })
 
   // 取消订单（2026-11-11，D-1111-03）：以前只能手写 SQL。先问原因（必填，记在订单和线索上），
-  // 再让服务器空跑一遍，把会发生什么——给哪位师傅发什么短信、线索怎么动、48 小时内的 $99
+  // 再让服务器空跑一遍，把会发生什么——给哪位师傅发什么短信、线索怎么动、48 小时内的取消费
   // 提示——原样摆出来，确认了才真取消。不给客人发任何消息，不扣款不退款。
   const cancelThisOrder = async () => {
     if (busy) return
@@ -802,7 +802,7 @@ export function OrderDialog({
                   ...((o.deposit_paid_total_cents ?? 0) > 0 || !o.stripe_payment_method_id
                     ? [{ label: `已收押金${deposit?.paid_at ? ` · ${stamp(deposit.paid_at)}` : ""}`, value: `− ${money(o.deposit_paid_total_cents)}` }]
                     : [{ label: `${lockLabel(o)}${o.card_on_file_at ? ` · ${stamp(o.card_on_file_at)}` : ""}`, value: "$0 · 派对后扣", muted: true }]),
-                  // 12/2 起锁单收 $99 押金，付押金的卡同时存下来：48h 内取消再扣的 $99、派对后刷卡都从这张卡扣。
+                  // 12/2 起锁单收 $9.90 押金，付押金的卡同时存下来：48h 内取消再扣的 $190、派对后刷卡都从这张卡扣。
                   ...((o.deposit_paid_total_cents ?? 0) > 0 && savedCardLabel(o)
                     ? [{ label: `${savedCardLabel(o)}${o.card_on_file_at ? ` · ${stamp(o.card_on_file_at)}` : ""}`, value: "取消费 / 尾款可扣", muted: true }]
                     : []),

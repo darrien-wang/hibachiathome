@@ -94,7 +94,7 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
     },
     {
       question: `What happens if we need to cancel or reschedule?`,
-      answer: `Moving your date is free with at least 48 hours' notice. If you cancel, what you paid to lock the date isn't refunded, and cancelling inside 48 hours adds a $99 fee. If rain is the problem, a 10'x10' pop-up tent over the chef's station usually saves the party — you provide the tent, we do not supply them — and guests can eat indoors while the chef cooks outside.`,
+      answer: `Moving your date is free with at least 48 hours' notice. If you cancel, what you paid to lock the date isn't refunded, and cancelling inside 48 hours adds a $190 fee. If rain is the problem, a 10'x10' pop-up tent over the chef's station usually saves the party — you provide the tent, we do not supply them — and guests can eat indoors while the chef cooks outside.`,
     },
   ]
 

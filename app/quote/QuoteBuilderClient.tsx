@@ -1674,7 +1674,7 @@ export default function QuoteBuilderClient() {
                 onClick={() => trackEvent("deposit_start_click", { contact_surface: "quote_confirmation", quote_surface: quoteSurface, value: bookingConfirmation.estimateLow, currency: "USD" })}
                 className="mt-3 flex h-12 w-full items-center justify-center rounded-full border-2 border-flame text-base font-semibold text-flame-700 transition hover:bg-flame/5"
               >
-                Ready now? Lock your date with a $99 deposit
+                Ready now? Lock your date with a $9.90 deposit
               </Link>
               <p className="mt-3 text-sm text-clay-700">
                 It comes off your total, and moving the date is free up to 48 hours before.
@@ -2302,7 +2302,7 @@ export default function QuoteBuilderClient() {
                     onClick={() => trackEvent("deposit_start_click", { contact_surface: "quote_step3", quote_surface: quoteSurface, value: result.totalRange.low, currency: "USD" })}
                     className="font-semibold text-flame-700 underline underline-offset-[3px]"
                   >
-                    Lock your date with a $99 deposit
+                    Lock your date with a $9.90 deposit
                   </Link>{" "}
                   and your date is held today; it comes off your total. Otherwise book below and we confirm with you first.
                 </p>

@@ -441,7 +441,7 @@ export async function POST(request: NextRequest) {
           // first "N adults" in our texts as the party size.
           `Real Hibachi: your ${cityLabel} hibachi price is ${money(total)} for ${guestsLine} (${planLabel}${eventDate ? `, ${dateLine}` : ""})${minimum ? ` - ${minimum}` : ""}.`,
           travelLine,
-          // The lock charges a $99 deposit that comes off the total (owner 2026-12-01).
+          // The lock charges a $9.90 deposit that comes off the total (owner 2026-12-01).
           dayClosed ? null : lockLinkLine(depositUrl),
           // The single most-asked question in the 09-13..09-27 audit (10+ threads),
           // and the one that cost a corporate customer his plates on the day: say it

@@ -52,7 +52,7 @@ const faqs = [
   },
   {
     question: "Can I cancel or reschedule?",
-    answer: "Yes. Moving your date is free with at least 48 hours' notice. If you cancel, what you paid to lock the date isn't refunded, and cancelling inside 48 hours adds a $99 fee.",
+    answer: "Yes. Moving your date is free with at least 48 hours' notice. If you cancel, what you paid to lock the date isn't refunded, and cancelling inside 48 hours adds a $190 fee.",
   },
 ]
 

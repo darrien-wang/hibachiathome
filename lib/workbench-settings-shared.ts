@@ -223,7 +223,7 @@ export const DEFAULT_SETTINGS: WorkbenchSettings = {
     {
       id: "deposit",
       label: "押金链接",
-      // Owner 2026-12-01: the link takes a $99 deposit; its terms go with the first link, once.
+      // Owner 2026-12-01: the link takes a $9.90 deposit; its terms go with the first link, once.
       body: `Here's the link to lock in your date: {deposit_link} ${LOCK_DEPOSIT_TERMS}`,
     },
     {

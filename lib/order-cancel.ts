@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { LATE_CANCEL_FEE } from "@/config/pricing-rules"
+import { LATE_CANCEL_FEE, LOCK_LATE_CANCEL_FEE } from "@/config/pricing-rules"
 import { notifyRemovedChefs, partyLabelZh, type ChefNoticeResult } from "@/lib/chef-notify"
 import { wallToInstant } from "@/lib/first-response"
 import { cancelTermsOf, type CancelTerms } from "@/lib/lock-deposit"
@@ -26,11 +26,11 @@ import type { SendSmsResult } from "@/lib/sms-thread"
 // It never charges anything. Inside 48 hours the policy allows a $99 fee
 // (D-1006-04): the result says so and leaves the decision to the owner.
 // Nothing is refunded either; money already taken is named for him to settle.
-// A booking made under the $99 deposit (owner 2026-12-01, from 2026-12-02)
-// keeps its deposit whenever it is cancelled, and inside 48 hours the fee is
-// $99 more on the saved card ($198 in all); the notes say which terms apply
-// (lib/lock-deposit.ts cancelTermsOf). Card-on-file bookings from before keep
-// theirs: free up to 48 hours, $99 inside.
+// A booking made under the $9.90 lock deposit (owner 2026-12-01, from
+// 2026-12-02) keeps its deposit whenever it is cancelled, and inside 48 hours
+// the fee is $190 more on the saved card ($199.90 in all); the notes say which
+// terms apply (lib/lock-deposit.ts cancelTermsOf). Card-on-file bookings from
+// before keep theirs: free up to 48 hours, $99 inside.
 //
 // `dryRun` reads and plans: no write, no text. An order that is already
 // cancelled is finished rather than refused - chefs still on it are told and
@@ -51,7 +51,7 @@ type OrderRow = {
   event_address: string | null
   order_status: string | null
   amount_paid_total_cents: number | null
-  /** The deposit in the ledger: $99 for a booking under the deposit terms, 0 for a card on file. */
+  /** The deposit in the ledger: $9.90 for a booking under the deposit terms, 0 for a card on file. */
   deposit_paid_total_cents?: number | null
   created_at?: string | null
   source_metadata: Record<string, unknown> | null
@@ -77,7 +77,7 @@ export type CancelOutcome = {
   within48h: boolean
   /** Which cancellation terms the booking was made under (lib/lock-deposit.ts). */
   terms: CancelTerms
-  /** Set inside 48 hours: the $99 is the owner's call, the system charges nothing. */
+  /** Set inside 48 hours: the late fee ($190 or, for a card on file, $99) is the owner's call; the system charges nothing. */
   lateFeeNote: string | null
   assignmentsCancelled: number
   chefs: ChefNoticeResult[]
@@ -88,7 +88,7 @@ export type CancelFailure = { ok: false; status: number; error: string }
 
 const digits10 = (phone: string | null | undefined) => String(phone ?? "").replace(/\D/g, "").slice(-10)
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`
-/** "$99" for whole dollars, else "$19.90". */
+/** "$190" for whole dollars, else "$9.90". */
 const usd = (cents: number) => (cents % 100 === 0 ? `$${cents / 100}` : money(cents))
 
 export async function cancelOrder(
@@ -137,18 +137,20 @@ export async function cancelOrder(
   const terms = cancelTermsOf(order)
   const paid = Math.max(0, Number(order.amount_paid_total_cents ?? 0))
   const deposit = Math.max(0, Number(order.deposit_paid_total_cents ?? 0))
+  // Two fees on purpose: $190 on top of a kept deposit, $99 for a card-on-file booking from before.
+  const lockFee = `$${LOCK_LATE_CANCEL_FEE}`
   const fee = `$${LATE_CANCEL_FEE}`
   const when = within48h
     ? `${hoursToParty! >= 0 ? `离派对只有 ${Math.round(hoursToParty!)} 小时` : `派对时间已经过了 ${Math.round(-hoursToParty!)} 小时`}（不到 ${LATE_CANCEL_HOURS} 小时）`
     : ""
   const lateFeeNote = !within48h
     ? null
-    : terms === "deposit_99"
-      ? `${when}：这单是 12/2 起交 ${usd(deposit)} 押金的单，按新规押金不退，还可以从留存卡再扣 ${fee}（一共 ${usd(deposit + LATE_CANCEL_FEE * 100)}），系统没有扣，扣不扣由老板定。`
+    : terms === "lock_deposit"
+      ? `${when}：这单是 12/2 起交 ${usd(deposit)} 押金的单，按新规押金不退，还可以从留存卡再扣 ${lockFee}（一共 ${usd(deposit + LOCK_LATE_CANCEL_FEE * 100)}），系统没有扣，扣不扣由老板定。`
       : `${when}：按政策可以收 ${fee} 取消费，系统没有扣，收不收由老板定。`
 
   const warnings: string[] = []
-  if (terms === "deposit_99") {
+  if (terms === "lock_deposit") {
     // The deposit is kept whenever a deposit-terms booking is cancelled; only money beyond it is the owner's call.
     warnings.push(`押金 ${usd(deposit)} 按新规（12/2 起的单）取消不退，系统也不会退。`)
     if (paid > deposit) warnings.push(`押金之外已经收过 ${money(paid - deposit)}，系统不会自动退，退不退由老板定。`)
@@ -252,7 +254,7 @@ export async function cancelOrder(
       hours_to_party: hoursToParty,
       within_48h: within48h,
       late_fee: within48h ? "not_charged_owner_decides" : null,
-      // deposit_99: the deposit is kept and the late fee comes on top; card_on_file: free to 48 h, $99 inside.
+      // lock_deposit: the deposit is kept and $190 comes on top inside 48 h; card_on_file: free to 48 h, $99 inside.
       cancel_terms: terms,
       deposit_cents: deposit,
       assignments_cancelled: assignments.length,

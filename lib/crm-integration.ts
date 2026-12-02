@@ -23,7 +23,7 @@ export type CrmBookingSnapshot = {
 
 /**
  * A saved card, as the webhook read it: off a setup-mode Checkout session (D-1006-04, card saved, nothing
- * charged) or off the PaymentIntent of the $99 lock deposit (owner 2026-12-01, card saved for later charges).
+ * charged) or off the PaymentIntent of the lock deposit (owner 2026-12-01, card saved for later charges).
  */
 export type CrmCardOnFile = {
   setupIntentId?: string
@@ -73,7 +73,7 @@ export type CrmDepositPaidEventEnvelope = {
     notes?: string
     /**
      * The saved card the CRM order keeps for later charges: the card on file of a $0 lock (D-1006-04), or
-     * the card that paid the $99 lock deposit (owner 2026-12-01), saved for the late-cancel fee and the bill.
+     * the card that paid the lock deposit (owner 2026-12-01), saved for the late-cancel fee and the bill.
      */
     card_on_file?: {
       stripe_customer_id?: string
@@ -517,7 +517,7 @@ export function buildDepositPaidEventEnvelope(params: {
   /** Present when the session saved a card instead of taking a deposit (D-1006-04). */
   cardOnFile?: CrmCardOnFile
   /**
-   * The card saved with a paid lock deposit ($99, owner 2026-12-01). The payment stays a "deposit" for its
+   * The card saved with a paid lock deposit ($9.90, owner 2026-12-01). The payment stays a "deposit" for its
    * amount; the card rides on the order exactly as a card on file does.
    */
   savedCard?: CrmCardOnFile

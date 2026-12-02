@@ -27,7 +27,7 @@ import { LOCK_DEPOSIT_POLICY } from "@/lib/lock-deposit"
 // not a payment failure - and "no valid card, no booking" was a rule nobody
 // could act on because the decline never reached anyone.
 //
-// 2026-12-02: the lock charges a $99 deposit again (owner 2026-12-01), so a
+// 2026-12-02: the lock charges a deposit again ($9.90, owner 2026-12-01), so a
 // decline there is a payment_intent failure whose metadata carries the lock
 // marker (lib/lock-deposit.ts); it is told apart from a balance payment.
 
@@ -61,7 +61,7 @@ interface FailureFacts {
   objectId: string
   /** The card was being saved to lock the date (setup mode), not charged. */
   setup?: boolean
-  /** The $99 deposit that locks the date was being charged (payment mode, from 2026-12-02). */
+  /** The deposit that locks the date was being charged (payment mode, from 2026-12-02). */
   lockDeposit?: boolean
 }
 
@@ -323,7 +323,7 @@ export async function handlePaymentFailure(
     const appBase = process.env.NEXT_PUBLIC_BASE_URL ?? "https://www.realhibachi.com"
     const link = lead ? `${appBase}/admin?tab=leads&lead=${lead.id}` : `${appBase}/admin?tab=orders`
 
-    // A setup failure, or a declined $99 lock deposit, is a decline at the lock
+    // A setup failure, or a declined lock deposit, is a decline at the lock
     // step: the order does not exist yet unless an earlier card already went
     // through (alreadyPaid = locked).
     const atLock = facts.setup || facts.lockDeposit

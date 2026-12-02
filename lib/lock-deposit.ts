@@ -1,22 +1,23 @@
 import type Stripe from "stripe"
-import { FREE_CHANGE_HOURS, LATE_CANCEL_FEE, LOCK_DEPOSIT, LOCK_DEPOSIT_FROM } from "@/config/pricing-rules"
+import { FREE_CHANGE_HOURS, LOCK_DEPOSIT, LOCK_DEPOSIT_FROM, LOCK_LATE_CANCEL_FEE } from "@/config/pricing-rules"
 import type { CrmCardOnFile } from "@/lib/crm-integration"
 import { formatUiDateShort } from "@/lib/date-display"
 
-// The $99 lock deposit (owner 2026-12-01, for bookings made from 2026-12-02).
+// The lock deposit (owner 2026-12-01, final at 22:4x: $9.90; for bookings made from 2026-12-02).
 //
 // From 2026-10-06 (D-1006-04) the lock saved a card and charged nothing: Stripe Checkout in setup mode.
 // Now the lock charges LOCK_DEPOSIT in payment mode, and the same card is kept for charges made later
 // without the customer - the late-cancel fee, the bill after the party - through
 // payment_intent_data.setup_future_usage "off_session" on a Stripe Customer. The webhook writes that card
 // exactly where the card-on-file flow wrote it (the booking's card columns, the CRM order's card_on_file)
-// and the $99 as a paid deposit, so the order is paid_verified, the invoice's deposit line is $99 and the
-// balance after the party is the total less $99.
+// and the deposit as a paid deposit, so the order is paid_verified, the invoice's deposit line is the
+// deposit and the balance after the party is the total less it.
 //
 // Terms (owner 2026-12-01): the deposit comes off the total; moving the date with at least 48 hours'
-// notice is free and the deposit moves with it; the deposit is not refunded on a cancellation, and a
-// cancellation inside 48 hours adds LATE_CANCEL_FEE on the saved card ($198 in all). Bookings locked with
-// a card on file before LOCK_DEPOSIT_FROM keep their own terms: free to cancel up to 48 hours, $99 inside.
+// notice is free and the deposit moves with it; the deposit is not refunded on a cancellation (weather
+// included), and a cancellation inside 48 hours adds LOCK_LATE_CANCEL_FEE on the saved card ($199.90 in
+// all). Bookings locked with a card on file before LOCK_DEPOSIT_FROM keep their own terms: free to cancel
+// up to 48 hours, LATE_CANCEL_FEE ($99) inside - a separate constant.
 //
 // Apple Pay and Google Pay are off on this checkout only (owner: a real card number, so the later charges
 // go through). Checkout cannot hide them per session: wallet_options knows only Link, and
@@ -28,29 +29,39 @@ import { formatUiDateShort } from "@/lib/date-display"
 
 export const LOCK_DEPOSIT_CENTS = Math.round(LOCK_DEPOSIT * 100)
 /** Marker on the lock's Checkout Session and its PaymentIntent (decline alerts read it off the PaymentIntent). */
-export const LOCK_DEPOSIT_POLICY = "deposit_99"
+export const LOCK_DEPOSIT_POLICY = "lock_deposit"
 /** Env var with the Dashboard payment method configuration for the lock checkout (pmc_...). */
 export const DEPOSIT_PMC_ENV = "STRIPE_DEPOSIT_PMC_ID"
 /** The same for a pre deployment on its own (test-mode) key: a configuration id belongs to one Stripe mode. */
 export const PRE_DEPOSIT_PMC_ENV = "PRE_STRIPE_DEPOSIT_PMC_ID"
 
+/** "$9.90", "$190": cents only when there are some. */
+export function usdText(amount: number): string {
+  return Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`
+}
+
+/** The deposit as customers read it: "$9.90". */
+export const LOCK_DEPOSIT_TEXT = usdText(LOCK_DEPOSIT)
+/** The late-cancel fee of a deposit booking as customers read it: "$190". */
+export const LOCK_LATE_FEE_TEXT = usdText(LOCK_LATE_CANCEL_FEE)
+
 /** The change and cancellation half of the terms, for texts that have already said what the deposit is. */
 export const LOCK_CHANGE_TERMS =
   `Moving the date is free with at least ${FREE_CHANGE_HOURS} hours' notice; the deposit isn't refundable if you cancel, ` +
-  `and cancelling inside ${FREE_CHANGE_HOURS} hours adds a $${LATE_CANCEL_FEE} fee.`
+  `and cancelling inside ${FREE_CHANGE_HOURS} hours adds a ${LOCK_LATE_FEE_TEXT} fee.`
 
 /**
  * The standard sentence: said once to a customer, when the lock link is first handed over (leads skill,
  * replaces D-1107-01's "It just saves a card, and nothing is charged today ..."). Plain ASCII for SMS.
  */
-export const LOCK_DEPOSIT_TERMS = `A $${LOCK_DEPOSIT} deposit locks the date, and it comes off your total. ${LOCK_CHANGE_TERMS}`
+export const LOCK_DEPOSIT_TERMS = `A ${LOCK_DEPOSIT_TEXT} deposit locks the date, and it comes off your total. ${LOCK_CHANGE_TERMS}`
 
 /** Above the Pay button on Stripe's page: the terms, and what the saved card is for. */
 export const LOCK_CHECKOUT_MESSAGE = `${LOCK_DEPOSIT_TERMS} This card stays on file for that fee, and for the rest of your total after the party if you pay by card.`
 
 /** A machine-written text's lock-link line (the site's automatic quote, the workbench quote tool): what the link takes. */
 export function lockLinkLine(url: string): string {
-  return `You can lock your date here with a $${LOCK_DEPOSIT} deposit, which comes off your total: ${url}`
+  return `You can lock your date here with a ${LOCK_DEPOSIT_TEXT} deposit, which comes off your total: ${url}`
 }
 
 const pmcId = (raw: string | undefined): string | null => {
@@ -85,8 +96,8 @@ export function restAfterDeposit(total: number, deposit: number = LOCK_DEPOSIT):
 }
 
 /**
- * The lock's Stripe Checkout Session: $99 in payment mode on the Customer the route just created, the card
- * saved for later charges, wallets hidden when the payment method configuration is set.
+ * The lock's Stripe Checkout Session: the deposit in payment mode on the Customer the route just created,
+ * the card saved for later charges, wallets hidden when the payment method configuration is set.
  */
 export function buildLockCheckoutParams(input: {
   customerId: string
@@ -158,7 +169,7 @@ export function savedCardFromPaymentIntent(intent: Stripe.PaymentIntent, session
 
 /**
  * The booking row's columns for a completed lock, as the webhook writes them: a card-on-file lock ($0,
- * setup mode) or a deposit lock ($99 paid, card saved). Both keep the card in the same columns.
+ * setup mode) or a deposit lock (deposit paid, card saved). Both keep the card in the same columns.
  */
 export function lockBookingUpdate(input: {
   sessionId: string
@@ -205,8 +216,11 @@ export function describeSavedCard(card: CrmCardOnFile | null | undefined): strin
 
 // ---- cancellation terms ------------------------------------------------------------------
 
-/** "deposit_99": the $99 is kept and inside 48 hours $99 more; "card_on_file": free to 48 hours, $99 inside. */
-export type CancelTerms = "deposit_99" | "card_on_file"
+/**
+ * "lock_deposit": the deposit is kept and inside 48 hours LOCK_LATE_CANCEL_FEE more;
+ * "card_on_file": free to 48 hours, LATE_CANCEL_FEE inside.
+ */
+export type CancelTerms = "lock_deposit" | "card_on_file"
 
 const PT_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" })
 
@@ -219,5 +233,5 @@ export function cancelTermsOf(order: { deposit_paid_total_cents?: number | null;
   const deposit = Number(order.deposit_paid_total_cents ?? 0)
   const created = order.created_at ? Date.parse(order.created_at) : NaN
   if (!(deposit > 0) || !Number.isFinite(created)) return "card_on_file"
-  return PT_DAY.format(new Date(created)) >= LOCK_DEPOSIT_FROM ? "deposit_99" : "card_on_file"
+  return PT_DAY.format(new Date(created)) >= LOCK_DEPOSIT_FROM ? "lock_deposit" : "card_on_file"
 }

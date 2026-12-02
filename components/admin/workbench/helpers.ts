@@ -83,7 +83,7 @@ export type OrderRow = {
   deposit_required_cents: number | null
   deposit_paid_total_cents: number | null
   /**
-   * The saved card: the $0 card-on-file lock (D-1006-04), or since 2026-12-02 the card that paid the $99
+   * The saved card: the $0 card-on-file lock (D-1006-04), or since 2026-12-02 the card that paid the $9.90
    * lock deposit, kept for the late-cancel fee and the bill after the party.
    */
   stripe_payment_method_id?: string | null
@@ -130,7 +130,7 @@ export function savedCardLabel(o: Pick<OrderRow, "stripe_payment_method_id" | "c
   return `已留卡 ${brand}${tail}${debit}`
 }
 
-/** "押金已付 $99.00" for a paid deposit, "已留卡 VISA ····4242" for a card on file, "" otherwise. */
+/** "押金已付 $9.90" for a paid deposit, "已留卡 VISA ····4242" for a card on file, "" otherwise. */
 export function lockLabel(o: Pick<OrderRow, "deposit_paid_total_cents" | "deposit_status" | "stripe_payment_method_id" | "card_brand" | "card_last4" | "card_funding">): string {
   const cents = o.deposit_paid_total_cents ?? 0
   if (cents > 0) return `押金已付 $${(cents / 100).toFixed(2)}`

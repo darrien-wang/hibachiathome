@@ -330,7 +330,7 @@ export function quoteSms(b: QuoteBreakdown, opts: { dateLabel?: string; depositL
   // A large party under the usual floor is served semi-buffet (D-1010-03) - the
   // customer has to know the format the price comes with.
   if (b.semiBuffet) lines.push("Served family-style: the chef does the full show, then the food goes in trays on the table and everyone helps themselves to seconds.")
-  // Owner 2026-12-01: the link takes a $99 deposit that comes off the total, and the
+  // Owner 2026-12-01: the link takes a $9.90 deposit that comes off the total, and the
   // first link carries the change and cancellation terms once, so nothing on the
   // Stripe page is a surprise. Not pitched as a selling point.
   if (opts.depositLink) lines.push(lockLinkLine(opts.depositLink), LOCK_CHANGE_TERMS)

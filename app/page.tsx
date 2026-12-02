@@ -37,7 +37,7 @@ const FAQ = [
   },
   {
     q: "Cancellation policy",
-    a: "Move your date free with 48 hours' notice. If you cancel, what you paid to lock the date isn't refunded, and inside 48 hours a $99 fee applies. Your chef is confirmed by name before your party.",
+    a: "Move your date free with 48 hours' notice. If you cancel, what you paid to lock the date isn't refunded, and inside 48 hours a $190 fee applies. Your chef is confirmed by name before your party.",
   },
 ] as const
 

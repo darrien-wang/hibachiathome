@@ -102,6 +102,6 @@ Want the fried rice loaded? Add shrimp or chicken to it for $10 each, and extra 
   {
     question: "What is your cancellation policy?",
     answer:
-      "Our cancellation policy includes the following terms:\n\n- Move your date at no cost with at least 48 hours' notice\n- If you cancel, what you paid to lock the date isn't refunded\n- Cancelling inside 48 hours adds a $99 late-cancellation fee, charged to the card you paid with\n- For rainy days, plan on a 10'x10' pop-up tent over the chef's station — you provide it, we do not supply tents\n- If the weather means moving your date, please let us know at least 48 hours beforehand",
+      "Our cancellation policy includes the following terms:\n\n- Move your date at no cost with at least 48 hours' notice\n- If you cancel, what you paid to lock the date isn't refunded\n- Cancelling inside 48 hours adds a $190 late-cancellation fee, charged to the card you paid with\n- For rainy days, plan on a 10'x10' pop-up tent over the chef's station — you provide it, we do not supply tents\n- If the weather means moving your date, please let us know at least 48 hours beforehand",
   },
 ]

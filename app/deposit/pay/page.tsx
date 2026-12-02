@@ -5,8 +5,8 @@ import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { AlertCircle, CalendarCheck, Check, Loader2, Lock, MessageSquare } from "lucide-react"
 import { getBookingDetails } from "@/app/actions/booking"
-import { calcSimpleEstimate, checkWeekdayEligibility, FREE_CHANGE_HOURS, LATE_CANCEL_FEE, LOCK_DEPOSIT } from "@/config/pricing-rules"
-import { LOCK_CHANGE_TERMS, restAfterDeposit } from "@/lib/lock-deposit"
+import { calcSimpleEstimate, checkWeekdayEligibility, FREE_CHANGE_HOURS, LOCK_DEPOSIT } from "@/config/pricing-rules"
+import { LOCK_CHANGE_TERMS, LOCK_DEPOSIT_TEXT, LOCK_LATE_FEE_TEXT, restAfterDeposit } from "@/lib/lock-deposit"
 import { phone, smsHref } from "@/config/site"
 import { normalizeRhBookingNumber, shouldUseRhBookingNumbers } from "@/lib/booking-number"
 import { formatUiDate, formatUiDateShort } from "@/lib/date-display"
@@ -495,7 +495,7 @@ function DepositPaymentPageInner() {
     booking.estimate_low > 0 &&
     booking.estimate_high >= booking.estimate_low
 
-  // Owner 2026-12-01 (bookings from 2026-12-02): the lock charges a $99 deposit
+  // Owner 2026-12-01 (bookings from 2026-12-02): the lock charges a $9.90 deposit
   // that comes off the total; the server charges its own constant, this one is
   // for the page and the deposit_started event.
   const depositAmount = LOCK_DEPOSIT
@@ -754,7 +754,7 @@ function DepositPaymentPageInner() {
         </div>
         <h1 className="font-serif text-[28px] font-extrabold leading-[1.1] text-ink sm:text-[34px]">Lock your date</h1>
         <p className="mt-2 text-base text-clay-700">
-          A ${depositAmount} deposit locks it, and it comes off your total. Your chef is yours for the date.
+          A {LOCK_DEPOSIT_TEXT} deposit locks it, and it comes off your total. Your chef is yours for the date.
         </p>
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-x-[18px] gap-y-2 rounded-[28px] bg-cream px-5 py-4 text-base text-ink">
@@ -877,7 +877,7 @@ function DepositPaymentPageInner() {
         <div className="mt-6 rounded-[28px] bg-cream px-5 py-4 text-left text-sm text-ink">
           <p className="font-semibold">How you can pay</p>
           <p className="mt-1 text-clay-700">
-            Your quote is the cash price, sales tax included. The ${depositAmount} deposit you pay today comes off it; pay your chef
+            Your quote is the cash price, sales tax included. The {LOCK_DEPOSIT_TEXT} deposit you pay today comes off it; pay your chef
             the rest in cash on the day and that&apos;s the whole bill.
           </p>
           <ul className="mt-2 space-y-1">
@@ -949,7 +949,7 @@ function DepositPaymentPageInner() {
             "Tick the box above to continue"
           ) : (
             // No-break space keeps the "·" on the first line when this wraps on a phone.
-            `Lock ${ISO_DATE.test(effectiveDate) ? formatUiDateShort(effectiveDate, "the date") : "the date"} · $${depositAmount} deposit`
+            `Lock ${ISO_DATE.test(effectiveDate) ? formatUiDateShort(effectiveDate, "the date") : "the date"} · ${LOCK_DEPOSIT_TEXT} deposit`
           )}
         </button>
         <p className="mt-3 text-sm text-clay-700">
@@ -976,8 +976,8 @@ function DepositPaymentPageInner() {
 }
 
 /** Bump when the wording below changes; it travels to Stripe metadata as `terms`. */
-// 2026-12-02.1: the $99 deposit (owner 2026-12-01) - Cancellation and Weather rewritten.
-const TERMS_VERSION = "2026-12-02.1"
+// 2026-12-02.2: the lock deposit (owner 2026-12-01: $9.90, $190 inside 48 hours) - Cancellation and Weather rewritten.
+const TERMS_VERSION = "2026-12-02.2"
 
 /**
  * 派对条款。老板 2026-11-16 加：服务 2 小时/超时、等待、桌布蜡烛；同日老板同意按同行
@@ -1032,9 +1032,9 @@ function PartyTerms() {
         charge with your bank.
       </Term>
       <Term title="Deposit and cancellation">
-        the ${LOCK_DEPOSIT} deposit you pay today locks your date and comes off your party total. Moving your date is free with at
+        the {LOCK_DEPOSIT_TEXT} deposit you pay today locks your date and comes off your party total. Moving your date is free with at
         least {FREE_CHANGE_HOURS} hours&apos; notice, and the deposit moves to the new date. The deposit isn&apos;t refundable if
-        you cancel, and cancelling inside {FREE_CHANGE_HOURS} hours of your event adds a ${LATE_CANCEL_FEE} fee. The card you pay
+        you cancel, and cancelling inside {FREE_CHANGE_HOURS} hours of your event adds a {LOCK_LATE_FEE_TEXT} fee. The card you pay
         the deposit with stays on file with Stripe for that fee, and for the rest of your total after the party if you pay by
         card.
       </Term>

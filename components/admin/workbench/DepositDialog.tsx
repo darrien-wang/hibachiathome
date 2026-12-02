@@ -8,7 +8,7 @@ import { digits10, displayName, isPlaceholderName, type LeadRow } from "./helper
 // 押金已付（线下）→ 转入订单. Posts /api/admin/orders/deposit-confirm, which
 // mints the RH- number through the CRM envelope, links the lead and marks it
 // won. Stripe deposits never come through here - the webhook does that (a card
-// on file from 2026-10-06, D-1006-04; the $99 deposit from 2026-12-02), so the
+// on file from 2026-10-06, D-1006-04; the $9.90 deposit from 2026-12-02), so the
 // amount here is whatever actually arrived offline - no default.
 
 // "venmo" / "zelle" = paid to the chef directly (D-1006-07, 2026-10-06) or an old order;

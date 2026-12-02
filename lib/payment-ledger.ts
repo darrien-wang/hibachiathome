@@ -1,7 +1,7 @@
 // The order's money columns, recomputed from its payments ledger after a refund (the Stripe webhook's
 // applyRefundToOrder, 2026-09-23). The balance rule is the invoice app's quote snapshot
-// (refreshQuoteSnapshot over there), the one that turns a paid $99 lock deposit (owner 2026-12-01) into
-// "balance after the party = total - $99":
+// (refreshQuoteSnapshot over there), the one that turns a paid lock deposit (owner 2026-12-01) into
+// "balance after the party = total - the deposit":
 //   paid    = sum of (amount - refunded) over rows that did not fail; deposit and the rest kept apart
 //   balance = max(0, quoted - paid)
 // Pure, so the webhook and the tests read the same arithmetic.

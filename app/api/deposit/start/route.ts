@@ -813,10 +813,10 @@ async function createCheckoutSession(
   const stripe = getStripeServerClient()
   const origin = resolveOrigin(request)
   const currency = payload.currency
-  // Owner 2026-12-01, bookings made from 2026-12-02: the lock charges a $99
+  // Owner 2026-12-01, bookings made from 2026-12-02: the lock charges a $9.90
   // deposit that comes off the party total, and saves the same card to the
   // Stripe Customer for later charges (the late-cancel fee, the bill after the
-  // party). The webhook records the $99 as a paid deposit and keeps the card
+  // party). The webhook records it as a paid deposit and keeps the card
   // where the card-on-file lock (D-1006-04, setup mode, $0) kept it, so the
   // booking row, CRM order, invoice balance, ledger and GA value all read it.
   // Terms and the wallet switch: lib/lock-deposit.ts.

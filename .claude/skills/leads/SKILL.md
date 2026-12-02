@@ -165,7 +165,7 @@ A、B 由机器发（§3 表）。人要手发的首条：机器让出来的（�
 
 ### 5.5 锁单链接什么时候递
 
-链接是答案，不是要求（09-25）。**递**：他问下一步怎么订；日期定了、人也说要办；我们答应过（电话里、上一条里）；他自己回来了（又拉报价、开过锁单页、打过电话）；他以为要等人数定了才能订（`templates.md` 模板 L）。**不递**：还在问价问菜单（先答干净）、还没日期、他刚说要跟家人商量、前两条带过了、他手上已有能用的（说"之前那条还能用"，不重铸）。说法讲它省掉了什么：`The link locks it. A $99 deposit locks the date, and it comes off your total. Moving the date is free with at least 48 hours' notice; the deposit isn't refundable if you cancel, and cancelling inside 48 hours adds a $99 fee. The headcount can change up to the day before.`
+链接是答案，不是要求（09-25）。**递**：他问下一步怎么订；日期定了、人也说要办；我们答应过（电话里、上一条里）；他自己回来了（又拉报价、开过锁单页、打过电话）；他以为要等人数定了才能订（`templates.md` 模板 L）。**不递**：还在问价问菜单（先答干净）、还没日期、他刚说要跟家人商量、前两条带过了、他手上已有能用的（说"之前那条还能用"，不重铸）。说法讲它省掉了什么：`The link locks it. A $9.90 deposit locks the date, and it comes off your total. Moving the date is free with at least 48 hours' notice; the deposit isn't refundable if you cancel, and cancelling inside 48 hours adds a $190 fee. The headcount can change up to the day before.`
 
 ### 5.6 让步
 
@@ -209,7 +209,7 @@ A、B 由机器发（§3 表）。人要手发的首条：机器让出来的（�
   - **只在 Airbnb 消息页回，钱只在 Airbnb 收。** 跟 FB/IG 相反，不要电话、不拉进短信：订之前不发锁单链接、/quote 或任何网址，不留电话、邮箱，不报官网的价；订了以后也不在站外收任何钱。Airbnb 规定当前、以后和回头的订单都要在 Airbnb 上付，违规会下架、封号。老板 11-16 问过能不能在 Airbnb 只收定金、其余线下收：Airbnb 不允许；11-17 老板定**全款在 Airbnb 收**（D-1117-01）。
   - **Airbnb 上的价**：Hibachi dinner for your group 每位 $60；Filet and lobster hibachi dinner 每位 $80（两样蛋白是菲力和龙虾尾）。13 岁以上算一位，每单最低 $599，最多 60 位，服务 2 小时，每天 11 AM–10 PM 可订（最晚 8 点开场）。菜跟官网一样，5 岁以下免费。Airbnb 只能填整数，比官网多的 10 美分不解释。没有周中特价和折扣，**不收路费**（服务范围是 Palm Springs 开车 2 小时以内）。
   - **加购**（5–12 岁小孩、桌椅、餐具、第三种蛋白）Airbnb 上没有单列，套餐说明里写了小孩另加。客人订之前问到，在消息页发 custom offer（带付款请求，Airbnb 官方做法）报一个总价，单价照官网取整：小孩 $30，桌椅 $10/位，餐具 $5/位，第三种蛋白 $10/位。**第一次发 custom offer 前先把总价给老板看。** 订完以后再加东西怎么收，Airbnb 没写清楚，先问老板。
-  - **取消、改期、改人数按 Airbnb 的规则**，不提我们的押金、$99 和"当天只能加人"。Airbnb 上取消了，照常 `desk order cancel`（它只通知师傅），结果里的 $99 和已收的钱不用管，退不退由 Airbnb 按它的规则办。
+  - **取消、改期、改人数按 Airbnb 的规则**，不提我们的押金、取消费和"当天只能加人"。Airbnb 上取消了，照常 `desk order cancel`（它只通知师傅），结果里的取消费和已收的钱不用管，退不退由 Airbnb 按它的规则办。
   - **订了以后**（钱全在 Airbnb，我们只记账、派师傅）：
     - 建单用工作台线索里的「押金已付 → 转入订单」：收款方式选「Airbnb（平台已收全款）」（Airbnb 来的线索默认就是它），填 Airbnb 订单号（确认信里的 Confirmation code），金额记 Airbnb 订单总额（客人付的数，Airbnb 扣 15% 之前）。电话、邮箱空着（Airbnb 不给，11-21 起不用填占位邮箱）。订单备注 `Airbnb Services · <订单号> · 已在 Airbnb 付清 $<总额>` 和备货备注第一句系统自动写。不开工作台时用接口：POST `/api/admin/orders/deposit-confirm`，`channel: "airbnb"`、`airbnbCode`、`amount`、`leadId`、日期时间地址人数（第一单 Sijie RH-20261121-3048 那时还没这个，填的是占位邮箱 airbnb-taxh5nx2@guest.invalid）。
     - **订单上必须是付清的**：路费设 0（`--travel-fee 0`），订单总价跟记的这笔钱对上，差额用订单上的价格行调平。建完 `desk order show` 不能有欠款，备料单要显示「已付清」。还欠着的话，派对开始后系统会自动给客人发 /pay 付款链接，备料单的「结束收款」也会让师傅收钱。第一张 Airbnb 单建完自己这样核一遍。
@@ -227,10 +227,10 @@ A、B 由机器发（§3 表）。人要手发的首条：机器让出来的（�
 - **乞求词**：`just checking in`、`touching base`、`haven't heard back from you`、`sorry to bother you`、`whenever you get a chance`、`are you still interested`、`any update?`、`we'd love to have your business`、`hope to hear from you`、`take your time`。它们把**我们的等待**摆到客人面前；台阶留给他，问句落在他的派对上，不落在我们的报价上（09-14）。道歉只在我们真出错时说一次，不为跟进道歉。
 - **假话**：假档期、假竞争客户、假到期、编评价数和单量。姿态可以演（不急、要和后厨核一下），事实不能编；判据是客人有没有因此吃亏（09-18）。
 - **酒**：不主动提；客人问饮料时可以说 `We bring sake for the adults, it's included.`，泛称 alcohol/liquor/beer/wine 不写（运营商 30955）。公共场合（公共沙滩、公园）不带 sake，私人沙滩照常（D-1112-02，见 `answers.md`「沙滩派对」）。
-- **押金**：12/2 起锁单收 $99 押金、抵总价（老板 12-01，取消不退、48 小时内取消再扣 $99；12/1 及以前留卡的老单照老规矩）。公开页面和评论不写押金、不写 "no deposit"；私聊第一次递链接时说一次标准那句（`answers.md`），不当卖点。
+- **押金**：12/2 起锁单收 $9.90 押金、抵总价（老板 12-01，取消不退、48 小时内取消再扣 $190，一共 $199.90；12/1 及以前留卡的老单照老规矩：48 小时内 $99）。公开页面和评论不写押金、不写 "no deposit"；私聊第一次递链接时说一次标准那句（`answers.md`），不当卖点。
 - **税**：定下来之前（报价、跟进、确认档期）一个字不提税和付款方式（D-1006-05）；不说 "no tax / tax-free"。
 - **桌椅全包的错觉**："setup & cleanup included"、"we bring everything" 这类会被读成桌椅免费的话不写（10-08）。
-- **已撤的口径**：桌椅当让价（11-19 撤，最多送餐具）、桌椅周中免费（09-14 撤）、双倍退款（10-06 撤）、"a real person answers"（10-09 撤）、送前菜有截止日（10-21 起不设截止）、$19.90 押金（10-06 起改留卡）、人数折扣 / party-size discount / PARTY60 这类码（11-05 撤，D-1105-01；老数只在 `negotiation.md` §2.2 当隐藏让价）、48 小时内改期也扣 $99（11-07 撤，D-1107-01：只有 48 小时内取消才扣，改期不扣钱，但也要提前 48 小时）、留卡的 $99 等客人问才说（11-07 撤：第一次递链接就说）、留卡不收钱锁日期和 `It just saves a card, and nothing is charged today`（12-02 起撤：锁单收 $99 押金，老单照旧）、提前 48 小时取消免费（12-02 起的新单撤：押金不退）。
+- **已撤的口径**：桌椅当让价（11-19 撤，最多送餐具）、桌椅周中免费（09-14 撤）、双倍退款（10-06 撤）、"a real person answers"（10-09 撤）、送前菜有截止日（10-21 起不设截止）、$19.90 押金（10-06 起改留卡）、人数折扣 / party-size discount / PARTY60 这类码（11-05 撤，D-1105-01；老数只在 `negotiation.md` §2.2 当隐藏让价）、48 小时内改期也扣 $99（11-07 撤，D-1107-01：只有 48 小时内取消才扣，改期不扣钱，但也要提前 48 小时）、留卡的 $99 等客人问才说（11-07 撤：第一次递链接就说）、留卡不收钱锁日期和 `It just saves a card, and nothing is charged today`（12-02 起撤：锁单收 $9.90 押金，老单照旧）、提前 48 小时取消免费（12-02 起的新单撤：押金不退）。
 - **不问**客人已经答过的；不对冷号发短信；不打电话追单；不群发；号码打不通不再发。
 - **不碰** `config/pricing-rules.ts` 以外的地方临时调价。Appreciation $50 默认不与老单上的人数折扣叠（老板对 LAPD、Neha 两单拍板叠过，属个案，以后要叠先问）。
 

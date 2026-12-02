@@ -1,4 +1,4 @@
-// Layer-1 self-test: the $99 lock deposit (owner 2026-12-01, bookings from 2026-12-02).
+// Layer-1 self-test: the $9.90 lock deposit (owner 2026-12-01, bookings from 2026-12-02).
 // The checkout the lock opens, what the webhook writes when it is paid, what the order system is told,
 // the balance that follows, and which cancellation terms a booking falls under. Nothing here reaches
 // Stripe, the database or the order system: every function under test is pure.
@@ -30,7 +30,7 @@ import { voiceHits } from "../lib/voice-check"
 import { computeQuote, quoteSms } from "../components/admin/workbench/quote-tool"
 import { DEFAULT_SETTINGS } from "../lib/workbench-settings-shared"
 
-const META = { booking_id: "RH-20261213-0001", lead_id: "00000000-0000-4000-8000-0000000000c1", deposit_amount: "99.00", terms: "2026-12-02.1" }
+const META = { booking_id: "RH-20261213-0001", lead_id: "00000000-0000-4000-8000-0000000000c1", deposit_amount: "9.90", terms: "2026-12-02.2" }
 const base = {
   customerId: "cus_test",
   currency: "usd",
@@ -42,17 +42,17 @@ const base = {
 
 // ---- the checkout ---------------------------------------------------------------------------
 
-test("lock checkout · $99 in payment mode on the Customer, the card kept for charges made later", () => {
+test("lock checkout · $9.90 in payment mode on the Customer, the card kept for charges made later", () => {
   const p = buildLockCheckoutParams({ ...base, paymentMethodConfiguration: null })
   assert.equal(p.mode, "payment")
   assert.equal(p.customer, "cus_test")
-  assert.equal(LOCK_DEPOSIT_CENTS, 9900)
+  assert.equal(LOCK_DEPOSIT_CENTS, 990)
   assert.deepEqual(p.line_items, [
     {
       quantity: 1,
       price_data: {
         currency: "usd",
-        unit_amount: 9900,
+        unit_amount: 990,
         product_data: { name: "Real Hibachi date-lock deposit", description: "Locks Sat, Dec 12. It comes off your party total." },
       },
     },
@@ -108,7 +108,7 @@ test("lock checkout · a configuration Stripe refuses is recognised, so the lock
 test("lock terms · the standard sentence, plain enough for a text and clean by the voice check", () => {
   assert.equal(
     LOCK_DEPOSIT_TERMS,
-    "A $99 deposit locks the date, and it comes off your total. Moving the date is free with at least 48 hours' notice; the deposit isn't refundable if you cancel, and cancelling inside 48 hours adds a $99 fee.",
+    "A $9.90 deposit locks the date, and it comes off your total. Moving the date is free with at least 48 hours' notice; the deposit isn't refundable if you cancel, and cancelling inside 48 hours adds a $190 fee.",
   )
   assert.ok(LOCK_DEPOSIT_TERMS.endsWith(LOCK_CHANGE_TERMS))
   for (const text of [LOCK_DEPOSIT_TERMS, LOCK_CHECKOUT_MESSAGE]) {
@@ -119,9 +119,9 @@ test("lock terms · the standard sentence, plain enough for a text and clean by 
   assert.match(LOCK_CHECKOUT_MESSAGE, /This card stays on file for that fee/)
 })
 
-test("lock copy · the link in machine texts and the workbench names the $99 and where it goes, and passes the voice check", () => {
+test("lock copy · the link in machine texts and the workbench names the $9.90 and where it goes, and passes the voice check", () => {
   const line = lockLinkLine("https://rhb.link/x")
-  assert.equal(line, "You can lock your date here with a $99 deposit, which comes off your total: https://rhb.link/x")
+  assert.equal(line, "You can lock your date here with a $9.90 deposit, which comes off your total: https://rhb.link/x")
   // The workbench quote text: the link line, then the change and cancellation terms, once.
   const quote = quoteSms(computeQuote({ adults: 15, kids: 0, weekdaySpecial: false, travelFee: 0 }), { depositLink: "https://rhb.link/x" })
   assert.ok(quote.endsWith(`\n${line}\n${LOCK_CHANGE_TERMS}`), quote)
@@ -158,16 +158,16 @@ test("webhook · the card saved with the deposit is read off the PaymentIntent i
   assert.equal(describeSavedCard({ customerId: "cus_only" }), "")
 })
 
-test("webhook · a paid $99 lock: deposit paid, payment intent, and the card in the card-on-file columns", () => {
+test("webhook · a paid $9.90 lock: deposit paid, payment intent, and the card in the card-on-file columns", () => {
   const depositCard = { customerId: "cus_test", paymentMethodId: "pm_test", brand: "visa", last4: "4242", funding: "credit" as const }
   const nowIso = "2026-12-02T18:00:00.000Z"
-  assert.deepEqual(lockBookingUpdate({ sessionId: "cs_test", paymentIntentId: "pi_test", depositAmount: 99, cardOnFile: null, depositCard, nowIso }), {
+  assert.deepEqual(lockBookingUpdate({ sessionId: "cs_test", paymentIntentId: "pi_test", depositAmount: 9.9, cardOnFile: null, depositCard, nowIso }), {
     deposit_status: "paid",
     status: "confirmed",
     stripe_session_id: "cs_test",
     updated_at: nowIso,
-    deposit_amount: 99,
-    deposit: 99,
+    deposit_amount: 9.9,
+    deposit: 10,
     payment_intent_id: "pi_test",
     stripe_customer_id: "cus_test",
     stripe_payment_method_id: "pm_test",
@@ -206,7 +206,7 @@ const session = (over: Partial<Stripe.Checkout.Session>) =>
     created: 1764698400,
     livemode: false,
     mode: "payment",
-    amount_total: 9900,
+    amount_total: 990,
     client_reference_id: null,
     customer_details: { email: "host@example.com", name: "Test Host", phone: null },
     customer_email: null,
@@ -226,18 +226,18 @@ const booking = {
   total_cost: 1050,
   travel_fee: 0,
   special_requests: null,
-  deposit_amount: 99,
+  deposit_amount: 9.9,
 }
 
-test("CRM · a $99 lock is a paid deposit of 9900 on the PaymentIntent, and the order keeps the card", () => {
+test("CRM · a $9.90 lock is a paid deposit of 990 on the PaymentIntent, and the order keeps the card", () => {
   const savedCard = { customerId: "cus_test", paymentMethodId: "pm_test", brand: "visa", last4: "4242", funding: "debit" as const, wallet: "apple_pay" }
-  const built = buildDepositPaidEventEnvelope({ stripeEventId: "evt_lock", session: session({}), booking, paymentIntentId: "pi_test", depositAmount: 99, savedCard })
+  const built = buildDepositPaidEventEnvelope({ stripeEventId: "evt_lock", session: session({}), booking, paymentIntentId: "pi_test", depositAmount: 9.9, savedCard })
   assert.ok(built.ok)
   const { payment, order } = built.envelope
-  // The invoice app writes this to the ledger as a deposit: deposit_paid_total_cents 9900, order paid_verified.
+  // The invoice app writes this to the ledger as a deposit: deposit_paid_total_cents 990, order paid_verified.
   assert.deepEqual(
     { type: payment.type, status: payment.status, amount_cents: payment.amount_cents, external_payment_id: payment.external_payment_id, transaction_ref: payment.transaction_ref },
-    { type: "deposit", status: "paid", amount_cents: 9900, external_payment_id: "pi_test", transaction_ref: "pi_test" },
+    { type: "deposit", status: "paid", amount_cents: 990, external_payment_id: "pi_test", transaction_ref: "pi_test" },
   )
   // The card lands where the card-on-file lock put it (orders.stripe_customer_id, stripe_payment_method_id, card_*).
   assert.deepEqual(order.card_on_file, { stripe_customer_id: "cus_test", stripe_payment_method_id: "pm_test", brand: "visa", last4: "4242", funding: "debit" })
@@ -256,45 +256,45 @@ test("CRM · an old card-on-file lock is unchanged: card_on_file, $0, the SetupI
 
 // ---- the balance -------------------------------------------------------------------------
 
-test("balance · the $99 comes off the total: what is left after the party is total - $99", () => {
-  assert.equal(restAfterDeposit(1050), 951)
-  assert.equal(restAfterDeposit(838.5), 739.5)
-  assert.equal(restAfterDeposit(60), 0)
+test("balance · the $9.90 comes off the total: what is left after the party is total - $9.90", () => {
+  assert.equal(restAfterDeposit(1050), 1040.1)
+  assert.equal(restAfterDeposit(838.5), 828.6)
+  assert.equal(restAfterDeposit(5), 0)
   assert.equal(restAfterDeposit(Number.NaN), 0)
-  // The ledger rule the order's columns follow: quoted $1,050.00, the $99 deposit paid.
+  // The ledger rule the order's columns follow: quoted $1,050.00, the $9.90 deposit paid.
   const quoted = 105000
   const paidDeposit = { type: "deposit", status: "paid", amount_cents: LOCK_DEPOSIT_CENTS, refunded_amount_cents: null }
-  assert.deepEqual(ledgerProjection([paidDeposit], quoted), { depositCents: 9900, nonDepositCents: 0, paidCents: 9900, refundCents: 0, balanceDueCents: 95100 })
+  assert.deepEqual(ledgerProjection([paidDeposit], quoted), { depositCents: 990, nonDepositCents: 0, paidCents: 990, refundCents: 0, balanceDueCents: 104010 })
   // After the party the rest is paid by card: nothing left.
-  const final = { type: "final", status: "paid", amount_cents: 95100, refunded_amount_cents: null }
+  const final = { type: "final", status: "paid", amount_cents: 104010, refunded_amount_cents: null }
   assert.equal(ledgerProjection([paidDeposit, final], quoted).balanceDueCents, 0)
-  // A declined attempt counts for nothing; a deposit refunded as a favour puts the $99 back on the bill.
-  const failed = { type: "final", status: "failed", amount_cents: 95100, refunded_amount_cents: null }
-  assert.equal(ledgerProjection([paidDeposit, failed], quoted).balanceDueCents, 95100)
+  // A declined attempt counts for nothing; a deposit refunded as a favour puts the $9.90 back on the bill.
+  const failed = { type: "final", status: "failed", amount_cents: 104010, refunded_amount_cents: null }
+  assert.equal(ledgerProjection([paidDeposit, failed], quoted).balanceDueCents, 104010)
   const refunded = { ...paidDeposit, status: "refunded", refunded_amount_cents: LOCK_DEPOSIT_CENTS }
-  assert.deepEqual(ledgerProjection([refunded], quoted), { depositCents: 0, nonDepositCents: 0, paidCents: 0, refundCents: 9900, balanceDueCents: 105000 })
+  assert.deepEqual(ledgerProjection([refunded], quoted), { depositCents: 0, nonDepositCents: 0, paidCents: 0, refundCents: 990, balanceDueCents: 105000 })
   // No quoted total yet: the balance column is left alone.
   assert.equal(ledgerProjection([paidDeposit], null).balanceDueCents, null)
 })
 
 // ---- cancellation terms ------------------------------------------------------------------
 
-test("terms · the $99 deposit terms need a paid deposit and a booking made on 12/2 or later (Pacific)", () => {
-  assert.equal(cancelTermsOf({ deposit_paid_total_cents: 9900, created_at: "2026-12-02T18:00:00Z" }), "deposit_99")
+test("terms · the deposit terms need a paid deposit and a booking made on 12/2 or later (Pacific)", () => {
+  assert.equal(cancelTermsOf({ deposit_paid_total_cents: 990, created_at: "2026-12-02T18:00:00Z" }), "lock_deposit")
   // 11:59 PM on 12/1 in Los Angeles is still the old world; one minute later is the new one.
-  assert.equal(cancelTermsOf({ deposit_paid_total_cents: 9900, created_at: "2026-12-02T07:59:00Z" }), "card_on_file")
-  assert.equal(cancelTermsOf({ deposit_paid_total_cents: 9900, created_at: "2026-12-02T08:00:00Z" }), "deposit_99")
+  assert.equal(cancelTermsOf({ deposit_paid_total_cents: 990, created_at: "2026-12-02T07:59:00Z" }), "card_on_file")
+  assert.equal(cancelTermsOf({ deposit_paid_total_cents: 990, created_at: "2026-12-02T08:00:00Z" }), "lock_deposit")
   // A card-on-file lock has no deposit, whatever its date (a session opened before the switch, finished after).
   assert.equal(cancelTermsOf({ deposit_paid_total_cents: 0, created_at: "2026-12-03T18:00:00Z" }), "card_on_file")
   // The old $19.90 deposits are from before.
   assert.equal(cancelTermsOf({ deposit_paid_total_cents: 1990, created_at: "2026-09-20T18:00:00Z" }), "card_on_file")
-  assert.equal(cancelTermsOf({ deposit_paid_total_cents: 9900, created_at: null }), "card_on_file")
+  assert.equal(cancelTermsOf({ deposit_paid_total_cents: 990, created_at: null }), "card_on_file")
   assert.equal(cancelTermsOf({}), "card_on_file")
 })
 
 // ---- a decline at the lock -------------------------------------------------------------
 
-test("decline · a failed $99 lock payment is known by the marker on its PaymentIntent", () => {
+test("decline · a failed $9.90 lock payment is known by the marker on its PaymentIntent", () => {
   const event = {
     id: "evt_fail",
     type: "payment_intent.payment_failed",
@@ -302,7 +302,7 @@ test("decline · a failed $99 lock payment is known by the marker on its Payment
       object: {
         id: "pi_fail",
         object: "payment_intent",
-        amount: 9900,
+        amount: 990,
         currency: "usd",
         receipt_email: null,
         metadata: { ...META, customer_email: "host@example.com", deposit_policy: LOCK_DEPOSIT_POLICY },
@@ -312,7 +312,7 @@ test("decline · a failed $99 lock payment is known by the marker on its Payment
   } as unknown as Stripe.Event
   const facts = readFailure(event)
   assert.equal(facts?.lockDeposit, true)
-  assert.equal(facts?.amountCents, 9900)
+  assert.equal(facts?.amountCents, 990)
   assert.equal(facts?.leadId, META.lead_id)
   assert.equal(facts?.email, "host@example.com")
   // A balance payment (no marker) is not a lock.

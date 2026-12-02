@@ -337,7 +337,7 @@ function buildInvoiceSelfServiceLink(params: {
 const LEGACY_CARD_ON_FILE_EMAIL_LEAD = "Your date is locked with Real Hibachi. Your card is on file with Stripe and nothing was charged today. You pay on the day. Your total is the cash price; card, Venmo or Zelle add fees, and your invoice shows each total."
 const legacyCardOnFileSmsStatus = (bookingId: string) => `Real Hibachi: your date is locked and booking ${bookingId} is confirmed - nothing was charged today.`
 
-/** "$99", "$19.90". */
+/** "$190", "$9.90". */
 function dollarsText(amount: number): string {
   return `$${Number.isInteger(amount) ? amount : amount.toFixed(2)}`
 }
@@ -351,7 +351,7 @@ function depositPaidLine(depositAmount?: number): string {
 async function sendDepositConfirmationEmail(params: {
   /** Locked with a card on file, nothing charged (D-1006-04): the copy says so. */
   cardOnFile?: boolean
-  /** Dollars paid at the lock (the $99 deposit from 2026-12-02); unused for a card on file. */
+  /** Dollars paid at the lock (the $9.90 deposit from 2026-12-02); unused for a card on file. */
   depositAmount?: number
   recipientEmail?: string
   bookingId?: string
@@ -428,7 +428,7 @@ async function sendDepositConfirmationEmail(params: {
 async function sendDepositConfirmationSms(params: {
   /** Locked with a card on file, nothing charged (D-1006-04): the copy says so. */
   cardOnFile?: boolean
-  /** Dollars paid at the lock (the $99 deposit from 2026-12-02); unused for a card on file. */
+  /** Dollars paid at the lock (the $9.90 deposit from 2026-12-02); unused for a card on file. */
   depositAmount?: number
   recipientPhone?: string
   bookingId?: string
@@ -510,7 +510,7 @@ const CASH_LINE = "That total is the cash price; card, Venmo or Zelle add fees, 
 const REPLY_LINE = " You're welcome to reply to this text any time with questions."
 
 /**
- * The lock confirmation text. From 2026-12-02 the lock is a paid $99 deposit and the text says so; a
+ * The lock confirmation text. From 2026-12-02 the lock is a paid $9.90 deposit and the text says so; a
  * setup-mode session opened before then keeps the card-on-file words (D-1006-04). Twilio's adds REPLY_LINE.
  */
 function depositConfirmationSmsText(params: {
@@ -721,7 +721,7 @@ async function readCardOnFile(session: Stripe.Checkout.Session): Promise<CrmCard
 }
 
 /**
- * The card saved with the $99 lock deposit (payment mode with setup_future_usage off_session, owner
+ * The card saved with the lock deposit (payment mode with setup_future_usage off_session, owner
  * 2026-12-01), read off the PaymentIntent so the booking and the CRM order keep it where a card on file is
  * kept: the late-cancel fee and the bill after the party are charged to it later. Never throws.
  */
@@ -924,7 +924,7 @@ async function handleCheckoutSessionCompleted(
   const lockTravelPromise = lockTravelForSession(supabase, session)
   const paymentIntentId = normalizePaymentIntentId(session.payment_intent)
   const cardOnFile = await readCardOnFile(session)
-  // The $99 lock (from 2026-12-02) is paid and saves the same card for later charges.
+  // The deposit lock (from 2026-12-02) is paid and saves the same card for later charges.
   const depositCard = cardOnFile ? null : await readDepositCard(session, paymentIntentId)
   const depositAmount = cardOnFile ? 0 : amountFromMinorUnits(session.amount_total)
   const bookingIdFromMetadata = session.metadata?.booking_id
@@ -1010,7 +1010,7 @@ async function handleCheckoutSessionCompleted(
     const realName = asRealName(session.customer_details?.name)
     let realPhone = asRealPhone(session.customer_details?.phone)
     // Lock sessions collect no phone at Stripe (the card-on-file setup mode,
-    // D-1006-04, could not; the $99 lock does not ask) and the placeholder
+    // D-1006-04, could not; the deposit lock does not ask) and the placeholder
     // booking says "TBD", so the lead the link came from is
     // the only place the number lives. Without it the booking, the CRM order,
     // the ops email and - worst - the customer's confirmation text with the
@@ -1211,7 +1211,7 @@ async function sendCustomerDepositNotifications(params: {
   updatedBookingId: string | null
   bookingSnapshot: CrmBookingSnapshot | null
   crmAssignedOrderNo?: string | null
-  /** Dollars paid at the lock: the $99 deposit, or 0 for a card on file. */
+  /** Dollars paid at the lock: the $9.90 deposit, or 0 for a card on file. */
   depositAmount?: number
 }): Promise<{
   bookingId?: string

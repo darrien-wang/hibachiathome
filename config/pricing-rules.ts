@@ -82,18 +82,24 @@ export const MINIMUM_SPEND = 599
  *  nothing is charged; this stays for v1 ledger math only. Customer-facing copy must not quote it. */
 export const DEPOSIT_AMOUNT = 19.9
 /**
- * The deposit the lock charges (owner 2026-12-01, bookings made from LOCK_DEPOSIT_FROM). It comes off the
- * party total, moves with a date change made FREE_CHANGE_HOURS or more ahead, and is not refunded when the
- * party is cancelled. The card that paid it stays on file for the late-cancel fee and the bill after the party.
+ * The deposit the lock charges (owner 2026-12-01, final at 22:4x; bookings made from LOCK_DEPOSIT_FROM). It
+ * comes off the party total, moves with a date change made FREE_CHANGE_HOURS or more ahead, and is not refunded
+ * when the party is cancelled (weather included). The card that paid it stays on file for the late-cancel fee
+ * and the bill after the party.
  */
-export const LOCK_DEPOSIT = 99
+export const LOCK_DEPOSIT = 9.9
 /** First Pacific day a booking locks with LOCK_DEPOSIT. Card-on-file bookings from before keep their terms. */
 export const LOCK_DEPOSIT_FROM = "2026-12-02"
 /** Date changes are free with at least this many hours' notice; so was cancelling, for card-on-file bookings (D-1006-04). */
 export const FREE_CHANGE_HOURS = 48
 /**
- * Charged to the saved card when a party is cancelled inside FREE_CHANGE_HOURS. A LOCK_DEPOSIT booking keeps
- * its deposit on top of it ($198 in all); a card-on-file booking from before pays only this. Not a selling point.
+ * A LOCK_DEPOSIT booking cancelled inside FREE_CHANGE_HOURS: charged to the saved card on top of the kept
+ * deposit ($199.90 in all). Not a selling point.
+ */
+export const LOCK_LATE_CANCEL_FEE = 190
+/**
+ * A card-on-file booking from before LOCK_DEPOSIT_FROM (D-1006-04, $0 at the lock) cancelled inside
+ * FREE_CHANGE_HOURS: charged to the card on file. Kept apart from LOCK_LATE_CANCEL_FEE on purpose.
  */
 export const LATE_CANCEL_FEE = 99
 

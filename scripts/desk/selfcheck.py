@@ -589,15 +589,15 @@ def _send_checks() -> None:
     r = SendRun(PROM, *ok_seen, at=reply_at, body="For your 16 adults and 3 kids it's $991.10 all in.")
     check("  'your 16 adults' (a noun after the number) is ordinary English: sent clean", r.sent and "VOICE" not in r.out, r)
     quoted = [sms(PROM_PHONE, "outbound", "2026-10-24 18:49:31", "Real Hibachi: your San Diego hibachi price is $1,770.00 for 30 adults. "
-                  "You can lock your date here with a $99 deposit, which comes off your total: https://x.y/q")] + PROM[1:]
-    r = SendRun(quoted, *ok_seen, at=reply_at, body="Here's the link to lock it: https://x.y/z A $99 deposit locks the date, and it comes off your total.")
-    check("  'A $99 deposit locks the date' after only the site's automatic quote said it: sent clean (the first link a person sends says it)",
+                  "You can lock your date here with a $9.90 deposit, which comes off your total: https://x.y/q")] + PROM[1:]
+    r = SendRun(quoted, *ok_seen, at=reply_at, body="Here's the link to lock it: https://x.y/z A $9.90 deposit locks the date, and it comes off your total.")
+    check("  'A $9.90 deposit locks the date' after only the site's automatic quote said it: sent clean (the first link a person sends says it)",
           r.sent and "VOICE" not in r.out, r)
-    once = PROM + [sms(PROM_PHONE, "outbound", "2026-10-24 18:54:23", "Here's the link: https://x.y/z A $99 deposit locks the date, and it comes off your total.")]
-    r = SendRun(once, "--seen", "18:54:18", at="2026-10-24 19:00:00", body="Same link works. A $99 deposit locks the date, and it comes off your total.")
-    check("  'A $99 deposit locks the date' said to this customer before: named", r.voiced and r.has("已经听过一次了"), r)
+    once = PROM + [sms(PROM_PHONE, "outbound", "2026-10-24 18:54:23", "Here's the link: https://x.y/z A $9.90 deposit locks the date, and it comes off your total.")]
+    r = SendRun(once, "--seen", "18:54:18", at="2026-10-24 19:00:00", body="Same link works. A $9.90 deposit locks the date, and it comes off your total.")
+    check("  'A $9.90 deposit locks the date' said to this customer before: named", r.voiced and r.has("已经听过一次了"), r)
     r = SendRun(quoted, *ok_seen, at=reply_at, body="Here's the link to lock it. It just saves a card, and nothing is charged today: https://x.y/z")  # legacy words
-    check("  the card-on-file words are stopped from 12/2 (the lock takes a $99 deposit): named", r.voiced and r.has("12/2 起锁单收 $99 押金"), r)
+    check("  the card-on-file words are stopped from 12/2 (the lock takes a $9.90 deposit): named", r.voiced and r.has("12/2 起锁单收 $9.90 押金"), r)
     r = SendRun(PROM, *ok_seen, at=reply_at, body="Sat, May 15 is open on our end for your 30 — what's the celebration?")
     check("  an em dash: named", r.voiced and r.has("长破折号"), r)
     r = SendRun(PROM, "--voice-ok", *ok_seen, at=reply_at, body="Perfect - steak and shrimp for everyone, it's on your order! 🥩🍤")

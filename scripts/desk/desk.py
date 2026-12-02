@@ -70,8 +70,8 @@
                                    (!! = fix first). Reads only.
   python scripts/desk/desk.py order cancel <orderNo> --why "..." [--dry]   cancel the order: its chefs are texted (Chinese) and taken
                                    off, their prep-sheet links die, the lead is marked lost with the reason. Never charges or refunds;
-                                   it prints the terms for the owner to decide: a $99-deposit booking (from 12/2) keeps the deposit and
-                                   inside 48 h may pay $99 more; a card-on-file booking pays $99 inside 48 h. --dry shows it all, writes
+                                   it prints the terms for the owner to decide: a $9.90-deposit booking (from 12/2) keeps the deposit and
+                                   inside 48 h may pay $190 more; a card-on-file booking pays $99 inside 48 h. --dry shows it all, writes
                                    and sends nothing
   python scripts/desk/desk.py calls <phone|leadId>          recordings on the lead (date, length, sid)
   python scripts/desk/desk.py transcribe <phone|leadId> [--last 2] [--sid RE..] [--model small|medium] [--note] [--swap]
@@ -1219,12 +1219,12 @@ VOICE_EMOJI_RE = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 # quote ("Real Hibachi: your ... price is ...") does not count - the first
 # link a person sends still says it (templates.md).
 VOICE_ONCE = [
-    ("A $99 deposit locks the date", re.compile(r"\$99 deposit locks", re.I)),
+    ("A $9.90 deposit locks the date", re.compile(r"\$9\.90 deposit locks", re.I)),
     ("the headcount can change", re.compile(r"(?:headcount|count|number) can (?:still )?(?:change|grow)", re.I)),
     ("X it is", re.compile(r"\b\w+ it is[.!,]", re.I)),
 ]
 VOICE_SYSTEM_TEXT = re.compile(r"^Real Hibachi:")
-# From 12/2 the lock takes a $99 deposit (owner 2026-12-01): the card-on-file words are gone for good.
+# From 12/2 the lock takes a $9.90 deposit (owner 2026-12-01): the card-on-file words are gone for good.
 VOICE_OLD_LOCK = re.compile(r"nothing (?:is |was )?charged today|(?:just )?saves? a card", re.I)  # legacy card-on-file lock (D-1006-04)
 VOICE_GREETING = set(VOICE_RULES["greetings"])
 VOICE_BANNED = re.compile(rf"\b(?:{_alt('banned')})\b", re.I)
@@ -1373,7 +1373,7 @@ def voice_check(body: str, msgs: list[dict], now: _dt.datetime, others: list[dic
         stop(f"「{m.group(0)}」：voice.md §3 / SKILL §8 的词，不写")
     m = VOICE_OLD_LOCK.search(b)
     if m:
-        stop(f"「{m.group(0)}」：12/2 起锁单收 $99 押金（老板 12-01），留卡不收钱的老话不再说。第一次递链接说 answers.md 那句：A $99 deposit locks the date, and it comes off your total. …")
+        stop(f"「{m.group(0)}」：12/2 起锁单收 $9.90 押金（老板 12-01），留卡不收钱的老话不再说。第一次递链接说 answers.md 那句：A $9.90 deposit locks the date, and it comes off your total. …")
     m = VOICE_IMPERATIVE.search(b)
     if m:
         stop(f"「{m.group(0).strip(' .!?:,')}」：命令口气，不客气。请客人做事写 Could you ...? / Would you ...? / Please ...，给选择写 You can ...")
@@ -3444,8 +3444,8 @@ def cmd_order(a):
         # hand and a text someone had to remember; this is the workbench's cancel action, the same one
         # the order drawer's button calls (lib/order-cancel.ts): the order's three status columns, every
         # chef on it texted in Chinese and taken off, their prep-sheet links revoked, the lead marked
-        # lost with the reason. It never charges or refunds - it prints which terms apply (a $99-deposit
-        # booking from 12/2 keeps the deposit and inside 48 h may pay $99 more; a card-on-file booking pays
+        # lost with the reason. It never charges or refunds - it prints which terms apply (a $9.90-deposit
+        # booking from 12/2 keeps the deposit and inside 48 h may pay $190 more; a card-on-file booking pays
         # $99 inside 48 h) and the owner decides. --dry prints exactly what would happen; nothing is written
         # and nobody is texted.
         why = (a.why or "").strip()

@@ -7,7 +7,7 @@ import type { CancelOutcome } from "@/lib/order-cancel"
 
 const failWhy = (error: string | undefined) => (error === "staff_has_no_phone" ? "没存手机号" : error || "没发出去")
 
-/** Before: every step, each chef's text word for word, the $99 line when it applies. Nothing reaches the customer. */
+/** Before: every step, each chef's text word for word, the late-fee line when it applies. Nothing reaches the customer. */
 export function cancelPlanLines(plan: CancelOutcome): string[] {
   const lines = [`${plan.orderNo ?? "订单"} · ${plan.party}`, `原因：${plan.reason}`, ""]
   if (plan.nothingToDo) return [...lines, "这单已经取消过了，师傅和线索也都处理完了，没有要做的。"]

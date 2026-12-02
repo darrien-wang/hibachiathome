@@ -6,7 +6,7 @@
     python scripts/selftest/lint-copy.py --rule 19.90   # 只跑一条规则
 
 规则来自决策日志 D-1005-01 / D-1006-04 / D-1006-05 / D-1006-07 / D-1106-01 和 leads skill（answers.md）：
-押金前一个字不提税和付款方式；锁日期 12-02 起 = $99 押金抵总价、取消不退、48h 内再 $99
+押金前一个字不提税和付款方式；锁日期 12-02 起 = $9.90 押金抵总价、取消不退、48h 内再 $190
 （老板 12-01；之前是留卡不收钱、48h/$99，老单照旧）；没有 4% 手续费、
 没有 all-inclusive、没有 cash discount、没有 "no fees"；$19.90 押金和 72 小时退款
 是 10-05 之前的世界；鸡肉是鸡胸 + 鸡腿，不写 chicken breast / breast only（11-06 起）。
@@ -47,21 +47,28 @@ V1_HINTS = re.compile(r"\bv1\b|v1_tax_included|legacy|historic|through 2026-10-0
 COMMENT = re.compile(r"^\s*(//|#|/\*|\*|<!--)")
 
 # 软规则：只报不算失败（老口径的 v1 文案本来就该留着，看一眼即可）。
-SOFT = {"4pct-v2", "lock-terms-1201-invoice"}
+SOFT = {"4pct-v2", "lock-terms-1201-invoice", "lock-deposit-amount-invoice"}
 
-# 留卡 $0 锁日期的老说法（D-1006-04），12-02 起的新单不再适用（老板 12-01 改收 $99 押金）。
+# 留卡 $0 锁日期的老说法（D-1006-04），12-02 起的新单不再适用（老板 12-01 改收 $9.90 押金）。
 LOCK_OLD_TERMS = (
     r"nothing (?:is |was )?charged today|saves a card|\bcard on file\b|free to (?:change or )?cancel"
     r"|(?:change or )?cancel\w*(?: or reschedul\w*)?,? (?:free|at no cost)\b|cancela gratis"
 )
+# 12-01 晚上一度定的 $99 押金（当晚 22:4x 改成 $9.90）：对客不能再出现。老单 48h 内 $99 的那句不算。
+LOCK_99_DEPOSIT = (
+    r"\$99(?:\.00)? (?:deposit|locks|holds|up front)|\$99, (?:and it|part of)|the \$99 (?:isn't|is not|that|you)"
+    r"|dep[oó]sito de \$99|\$99 押金|押金 \$99|another \$99|\$198\b"
+)
 
 RULES = [
     # name, pattern, scope (mkt globs, inv globs), allow-if-regex, why
-    ("19.90", r"\$\s?19\.90|\b19\.9\b", (CUSTOMER_MKT, CUSTOMER_INV), re.compile(V1_HINTS.pattern + r"|DEPOSIT_AMOUNT", re.I), "$19.90 是 10-05 之前的押金（之后留卡 $0，12-02 起 $99）；$19.90 只能出现在 v1 历史说明里"),
-    ("refundable-deposit", r"refundable deposit|deposit is refundable|full refund|refund(ed)? (the )?deposit|reembols|devolvemos el dep", (CUSTOMER_MKT, CUSTOMER_INV), V1_HINTS, "12-02 起的 $99 押金取消不退（老板 12-01）；不写 refundable deposit / full refund"),
-    # 12-02 起锁单收 $99 押金（老板 12-01）。留卡不收钱那套话（nothing charged today、saves a card、free to cancel）
+    ("19.90", r"\$\s?19\.90|\b19\.9\b", (CUSTOMER_MKT, CUSTOMER_INV), re.compile(V1_HINTS.pattern + r"|DEPOSIT_AMOUNT", re.I), "$19.90 是 10-05 之前的押金（之后留卡 $0，12-02 起 $9.90）；$19.90 只能出现在 v1 历史说明里"),
+    ("refundable-deposit", r"refundable deposit|deposit is refundable|full refund|refund(ed)? (the )?deposit|reembols|devolvemos el dep", (CUSTOMER_MKT, CUSTOMER_INV), V1_HINTS, "12-02 起的 $9.90 押金取消不退（老板 12-01）；不写 refundable deposit / full refund"),
+    # 12-02 起锁单收 $9.90 押金（老板 12-01）。留卡不收钱那套话（nothing charged today、saves a card、free to cancel）
     # 只剩 12/1 及以前留卡的老单还适用：代码里给老单留的分支在行尾写 legacy 放行。发票仓库的只报不算（不归这个仓库改）。
-    ("lock-terms-1201", LOCK_OLD_TERMS, (CUSTOMER_MKT, []), V1_HINTS, "12-02 起锁单收 $99 押金、抵总价：不再说 nothing charged today / saves a card / card on file / 免费取消；改期 48h 外免费，取消押金不退，48h 内再 $99"),
+    ("lock-terms-1201", LOCK_OLD_TERMS, (CUSTOMER_MKT, []), V1_HINTS, "12-02 起锁单收 $9.90 押金、抵总价：不再说 nothing charged today / saves a card / card on file / 免费取消；改期 48h 外免费，取消押金不退，48h 内再 $190"),
+    ("lock-deposit-amount", LOCK_99_DEPOSIT, (CUSTOMER_MKT, []), V1_HINTS, "押金是 $9.90（老板 12-01 22:4x 改，压过 $99）；对客不写 $99 押金，48h 内新单收 $190（老单的 $99 照旧）"),
+    ("lock-deposit-amount-invoice", LOCK_99_DEPOSIT, ([], CUSTOMER_INV), V1_HINTS, "发票仓库里还写 $99 押金的地方（押金是 $9.90）"),
     ("lock-terms-1201-invoice", LOCK_OLD_TERMS, ([], CUSTOMER_INV), V1_HINTS, "发票仓库里还按留卡 $0 / 免费取消说的地方（这个仓库不改，列给老板）"),
     ("72h", r"\b72\+?\s?(h|hours|hrs|horas)\b|72-hour|72\+ hours", (CUSTOMER_MKT, CUSTOMER_INV), V1_HINTS, "改期/取消窗口是 48 小时（D-1006-04）"),
     ("all-inclusive", r"all[- ]inclusive", (CUSTOMER_MKT, CUSTOMER_INV), None, "刷卡要加税和手续费，不能说全包（10-06 广告也下架了）"),
