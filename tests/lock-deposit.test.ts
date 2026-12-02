@@ -18,6 +18,7 @@ import {
   cancelTermsOf,
   depositPaymentMethodConfiguration,
   describeSavedCard,
+  isPaymentMethodConfigurationError,
   lockBookingUpdate,
   lockLinkLine,
   restAfterDeposit,
@@ -81,13 +82,27 @@ test("lock checkout · with the payment method configuration the wallets go: car
   assert.equal(undated.line_items?.[0].price_data?.product_data?.description, "It comes off your party total.")
 })
 
-test("lock checkout · the configuration id comes from STRIPE_DEPOSIT_PMC_ID and nothing else", () => {
+test("lock checkout · the configuration id comes from STRIPE_DEPOSIT_PMC_ID, and pre on a test key reads its own", () => {
   assert.equal(DEPOSIT_PMC_ENV, "STRIPE_DEPOSIT_PMC_ID")
   assert.equal(depositPaymentMethodConfiguration({ STRIPE_DEPOSIT_PMC_ID: " pmc_1AbC234 " }), "pmc_1AbC234")
   assert.equal(depositPaymentMethodConfiguration({}), null)
   assert.equal(depositPaymentMethodConfiguration({ STRIPE_DEPOSIT_PMC_ID: "" }), null)
   assert.equal(depositPaymentMethodConfiguration({ STRIPE_DEPOSIT_PMC_ID: "cards only please" }), null)
   assert.equal(depositPaymentMethodConfiguration({ STRIPE_DEPOSIT_PMC_ID: "pm_123" }), null)
+  // Pre on its own test key: only the PRE_ id; a live id there would make every lock fail.
+  const live = { STRIPE_DEPOSIT_PMC_ID: "pmc_live1" }
+  assert.equal(depositPaymentMethodConfiguration({ ...live, PRE_STRIPE_SECRET_KEY: "sk_test_x" }, true), null)
+  assert.equal(depositPaymentMethodConfiguration({ ...live, PRE_STRIPE_SECRET_KEY: "sk_test_x", PRE_STRIPE_DEPOSIT_PMC_ID: "pmc_test1" }, true), "pmc_test1")
+  // Pre without a key of its own runs on the live key, so the live configuration is the right one.
+  assert.equal(depositPaymentMethodConfiguration(live, true), "pmc_live1")
+})
+
+test("lock checkout · a configuration Stripe refuses is recognised, so the lock can still open card-only", () => {
+  assert.equal(isPaymentMethodConfigurationError({ type: "StripeInvalidRequestError", param: "payment_method_configuration", message: "No such payment method configuration: 'pmc_x'" }), true)
+  assert.equal(isPaymentMethodConfigurationError({ message: "No such payment_method_configuration: 'pmc_x'" }), true)
+  assert.equal(isPaymentMethodConfigurationError({ type: "StripeConnectionError", message: "socket hang up" }), false)
+  assert.equal(isPaymentMethodConfigurationError({ param: "customer", message: "No such customer" }), false)
+  assert.equal(isPaymentMethodConfigurationError(null), false)
 })
 
 test("lock terms · the standard sentence, plain enough for a text and clean by the voice check", () => {

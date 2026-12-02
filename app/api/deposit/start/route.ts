@@ -13,7 +13,13 @@ import { closedDateMessage, isDateClosed } from "@/lib/closed-dates"
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit"
 import { escapeHtml } from "@/lib/escape-html"
 import { LOCK_DEPOSIT } from "@/config/pricing-rules"
-import { DEPOSIT_PMC_ENV, buildLockCheckoutParams, depositPaymentMethodConfiguration } from "@/lib/lock-deposit"
+import {
+  DEPOSIT_PMC_ENV,
+  buildLockCheckoutParams,
+  depositPaymentMethodConfiguration,
+  isPaymentMethodConfigurationError,
+} from "@/lib/lock-deposit"
+import { isPreBranchDeployment } from "@/lib/runtime-env"
 
 export const runtime = "nodejs"
 
@@ -837,11 +843,11 @@ async function createCheckoutSession(
   // it (owner 2026-12-01: a real card number, so the later charges go through).
   // The phone is not asked at Stripe: the lead already carries the number and
   // the webhook backfills it from there.
-  const paymentMethodConfiguration = depositPaymentMethodConfiguration()
+  const paymentMethodConfiguration = depositPaymentMethodConfiguration(process.env, isPreBranchDeployment())
   if (!paymentMethodConfiguration) {
     console.warn(`[deposit/start] ${DEPOSIT_PMC_ENV} is not set: Apple Pay and Google Pay still show on the lock checkout.`)
   }
-  const session = await stripe.checkout.sessions.create(
+  const lockParams = (pmc: string | null) =>
     buildLockCheckoutParams({
       customerId: customer.id,
       currency,
@@ -849,9 +855,21 @@ async function createCheckoutSession(
       cancelUrl: buildCancelUrl(origin, payload),
       metadata,
       eventDate: payload.eventDate,
+      paymentMethodConfiguration: pmc,
+    })
+  let session: Stripe.Checkout.Session
+  try {
+    session = await stripe.checkout.sessions.create(lockParams(paymentMethodConfiguration))
+  } catch (error) {
+    // A configuration Stripe refuses (deleted, the other mode's id) must not stop a booking: this
+    // checkout opens card-only the old way, wallets included, and the log says why.
+    if (!paymentMethodConfiguration || !isPaymentMethodConfigurationError(error)) throw error
+    console.error(`[deposit/start] Stripe refused ${DEPOSIT_PMC_ENV}; this lock opened card-only, Apple Pay and Google Pay included.`, {
       paymentMethodConfiguration,
-    }),
-  )
+      error: error instanceof Error ? error.message : String(error),
+    })
+    session = await stripe.checkout.sessions.create(lockParams(null))
+  }
 
   if (!session.url) {
     throw new Error("Stripe Checkout session was created without a redirect URL.")

@@ -30,6 +30,8 @@ export const LOCK_DEPOSIT_CENTS = Math.round(LOCK_DEPOSIT * 100)
 export const LOCK_DEPOSIT_POLICY = "deposit_99"
 /** Env var with the Dashboard payment method configuration for the lock checkout (pmc_...). */
 export const DEPOSIT_PMC_ENV = "STRIPE_DEPOSIT_PMC_ID"
+/** The same for a pre deployment on its own (test-mode) key: a configuration id belongs to one Stripe mode. */
+export const PRE_DEPOSIT_PMC_ENV = "PRE_STRIPE_DEPOSIT_PMC_ID"
 
 /** The change and cancellation half of the terms, for texts that have already said what the deposit is. */
 export const LOCK_CHANGE_TERMS =
@@ -50,10 +52,29 @@ export function lockLinkLine(url: string): string {
   return `You can lock your date here with a $${LOCK_DEPOSIT} deposit, which comes off your total: ${url}`
 }
 
-/** The configured payment method configuration, or null (unset, or not a pmc_ id). */
-export function depositPaymentMethodConfiguration(env: Record<string, string | undefined> = process.env): string | null {
-  const id = (env[DEPOSIT_PMC_ENV] ?? "").trim()
+const pmcId = (raw: string | undefined): string | null => {
+  const id = (raw ?? "").trim()
   return /^pmc_[A-Za-z0-9]+$/.test(id) ? id : null
+}
+
+/**
+ * The payment method configuration for this deployment, or null (unset, or not a pmc_ id). A pre deployment
+ * mirrors lib/stripe-env.ts: on its own key (PRE_STRIPE_SECRET_KEY, test mode) it reads only
+ * PRE_STRIPE_DEPOSIT_PMC_ID, because a live configuration on a test key makes every lock checkout fail.
+ */
+export function depositPaymentMethodConfiguration(env: Record<string, string | undefined> = process.env, pre = false): string | null {
+  if (pre) {
+    const own = pmcId(env[PRE_DEPOSIT_PMC_ENV])
+    if (own || (env.PRE_STRIPE_SECRET_KEY ?? "").trim()) return own
+  }
+  return pmcId(env[DEPOSIT_PMC_ENV])
+}
+
+/** Stripe refused the configuration (deleted, wrong mode, mistyped): the checkout can still open card-only. */
+export function isPaymentMethodConfigurationError(error: unknown): boolean {
+  const e = error && typeof error === "object" ? (error as { param?: unknown; message?: unknown }) : null
+  if (!e) return false
+  return e.param === "payment_method_configuration" || /payment[_ ]method[_ ]configuration/i.test(String(e.message ?? ""))
 }
 
 /** What the customer pays on the day, in dollars: the quoted total less the deposit, never below zero. */
