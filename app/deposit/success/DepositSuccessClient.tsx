@@ -66,6 +66,11 @@ function dollars(value: number): string {
   return `$${Number.isInteger(value) ? value : value.toFixed(2)}`
 }
 
+// A checkout opened before 2026-12-02 can still finish as a $0 card on file (D-1006-04): it keeps its own words.
+const legacyCardOnFileLead = "Your card is on file with Stripe and nothing was charged today. You pay on the day. Your total is the cash price; card, Venmo or Zelle add fees, and your invoice shows each total."
+const legacyCardOnFileTerms = "Change or cancel free up to 48 hours before; $99 inside 48 hours."
+const legacyCardOnFileSecured = "Card saved securely by Stripe · nothing charged today"
+
 /** "18:00" -> "6:00 PM"; anything else passes through. */
 function formatClock(value: string | null | undefined): string | null {
   const match = /^(\d{1,2}):(\d{2})$/.exec((value ?? "").trim())
@@ -396,7 +401,7 @@ export default function DepositSuccessClient({
     ? "Secured by Stripe"
     : typeof resolvedPaid.value === "number" && resolvedPaid.value > 0
       ? "Deposit paid securely through Stripe"
-      : "Card saved securely by Stripe · nothing charged today"
+      : legacyCardOnFileSecured
 
   const heading =
     state.stage === "failed"
@@ -436,7 +441,7 @@ export default function DepositSuccessClient({
           <p className="mt-2 text-base text-clay-700">
             {deposit > 0
               ? `Your ${dollars(deposit)} deposit is paid and comes off your total. You pay the rest on the day. Your total is the cash price; card, Venmo or Zelle add fees, and your invoice shows each total.`
-              : "Your card is on file with Stripe and nothing was charged today. You pay on the day. Your total is the cash price; card, Venmo or Zelle add fees, and your invoice shows each total."}
+              : legacyCardOnFileLead}
           </p>
           <div className="mt-6 rounded-[28px] bg-cream px-5 py-4 text-left text-sm text-ink">
             <p className="font-semibold">What happens next</p>
@@ -446,7 +451,7 @@ export default function DepositSuccessClient({
               <li>Two days before the party we text once more to confirm, then your chef shows up and cooks.</li>
             </ul>
             <p className="mt-3 text-xs text-clay-600">
-              {deposit > 0 ? LOCK_CHANGE_TERMS : "Change or cancel free up to 48 hours before; $99 inside 48 hours."}
+              {deposit > 0 ? LOCK_CHANGE_TERMS : legacyCardOnFileTerms}
             </p>
           </div>
           {displayBookingId ? <p className="mt-3 text-[13px] text-clay-600">Booking {displayBookingId}</p> : null}

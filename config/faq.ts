@@ -97,11 +97,11 @@ Want the fried rice loaded? Add shrimp or chicken to it for $10 each, and extra 
   {
     question: "Can I change the headcount after I book?",
     answer:
-      "Yes. Locking the date holds the date, not a number — you can change your headcount freely up to the day before your party, and your total adjusts to match (the $599 minimum still applies). On the day of the party we can add guests but not remove them, because the food is already prepped. Need to cancel or reschedule instead? Tell us at least 48 hours before and there's no charge.",
+      "Yes. Locking the date holds the date, not a number — you can change your headcount freely up to the day before your party, and your total adjusts to match (the $599 minimum still applies). On the day of the party we can add guests but not remove them, because the food is already prepped. Need to move the date instead? Tell us at least 48 hours before and there's no charge.",
   },
   {
     question: "What is your cancellation policy?",
     answer:
-      "Our cancellation policy includes the following terms:\n\n- 48 hours' notice for cancellations or reschedules, at no cost\n- Inside 48 hours there's a $99 late-cancellation charge to the card on file\n- For rainy days, plan on a 10'x10' pop-up tent over the chef's station — you provide it, we do not supply tents\n- If you still need to cancel due to weather, please let us know at least 48 hours beforehand",
+      "Our cancellation policy includes the following terms:\n\n- Move your date at no cost with at least 48 hours' notice\n- If you cancel, what you paid to lock the date isn't refunded\n- Cancelling inside 48 hours adds a $99 late-cancellation fee, charged to the card you paid with\n- For rainy days, plan on a 10'x10' pop-up tent over the chef's station — you provide it, we do not supply tents\n- If the weather means moving your date, please let us know at least 48 hours beforehand",
   },
 ]

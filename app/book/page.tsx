@@ -154,7 +154,7 @@ export default function BookingPage() {
           <div className="grid gap-3 text-sm text-amber-900 md:grid-cols-2">
             <div className="rounded bg-white/70 p-3 border border-amber-100">
               <p className="font-semibold mb-1">Cancellation</p>
-              <p>Cancel or reschedule with at least 48 hours notice at no cost.</p>
+              <p>Move your date with at least 48 hours&apos; notice at no cost. If you cancel, what you paid to lock the date isn&apos;t refunded, and inside 48 hours a $99 fee applies.</p>
             </div>
             <div className="rounded bg-white/70 p-3 border border-amber-100">
               <p className="font-semibold mb-1">Weather</p>

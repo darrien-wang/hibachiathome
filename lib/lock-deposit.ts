@@ -45,6 +45,11 @@ export const LOCK_DEPOSIT_TERMS = `A $${LOCK_DEPOSIT} deposit locks the date, an
 /** Above the Pay button on Stripe's page: the terms, and what the saved card is for. */
 export const LOCK_CHECKOUT_MESSAGE = `${LOCK_DEPOSIT_TERMS} This card stays on file for that fee, and for the rest of your total after the party if you pay by card.`
 
+/** A machine-written text's lock-link line (the site's automatic quote, the workbench quote tool): what the link takes. */
+export function lockLinkLine(url: string): string {
+  return `You can lock your date here with a $${LOCK_DEPOSIT} deposit, which comes off your total: ${url}`
+}
+
 /** The configured payment method configuration, or null (unset, or not a pmc_ id). */
 export function depositPaymentMethodConfiguration(env: Record<string, string | undefined> = process.env): string | null {
   const id = (env[DEPOSIT_PMC_ENV] ?? "").trim()

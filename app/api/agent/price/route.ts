@@ -6,6 +6,7 @@ import {
   FREE_CHANGE_HOURS,
   GUEST_TIERS,
   LATE_CANCEL_FEE,
+  LOCK_DEPOSIT,
   MINIMUM_SPEND,
   PARTY_SIZE_CUSTOM_FROM,
   TABLES_CHAIRS_PER_GUEST,
@@ -151,8 +152,8 @@ export async function GET(request: Request) {
     ],
     minimum: MINIMUM_SPEND,
     deposit: {
-      amount: 0,
-      note: `The customer locks the date through the link we text and email them: a card is saved with Stripe and nothing is charged today; the total is settled after the party. Changes and cancellations are free up to ${FREE_CHANGE_HOURS} hours before; inside ${FREE_CHANGE_HOURS} hours a $${LATE_CANCEL_FEE} late-change fee applies.`,
+      amount: LOCK_DEPOSIT,
+      note: `The customer locks the date through the link we text and email them, with a $${LOCK_DEPOSIT} deposit paid by card through Stripe that comes off the party total; the rest is settled after the party. Moving the date is free with at least ${FREE_CHANGE_HOURS} hours' notice and the deposit moves with it; the deposit is not refunded if the party is cancelled, and cancelling inside ${FREE_CHANGE_HOURS} hours adds a $${LATE_CANCEL_FEE} fee.`,
     },
     next: "To book, ask the customer for permission and their name, mobile and email, then POST /api/agent/quote-request.",
   })

@@ -162,7 +162,7 @@ export default function OnSiteGrillCateringPage() {
           </>
         }
         subhead="A chef, a teppanyaki grill and the fire show set up in your backyard and cook course by course in front of your guests."
-        chips={["Chef Grills at Your Party", "10–40 Guests Is the Sweet Spot", "Our Own Chefs", "Free to Cancel Up to 48h"]}
+        chips={["Chef Grills at Your Party", "10–40 Guests Is the Sweet Spot", "Our Own Chefs", "Free to Reschedule Up to 48h"]}
         reviews={reviews}
         included={included}
         includedHeading="Every on-site booking includes"

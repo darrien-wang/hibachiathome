@@ -37,6 +37,7 @@ import {
   TABLES_CONCESSION_PER_GUEST,
   tierHeadcount,
 } from "@/config/pricing-rules"
+import { LOCK_CHANGE_TERMS, lockLinkLine } from "@/lib/lock-deposit"
 
 export const QUOTE_APPETIZERS = {
   gyoza: { zh: "饺子", en: "Gyoza", unit: "tray", price: 15 },
@@ -329,9 +330,10 @@ export function quoteSms(b: QuoteBreakdown, opts: { dateLabel?: string; depositL
   // A large party under the usual floor is served semi-buffet (D-1010-03) - the
   // customer has to know the format the price comes with.
   if (b.semiBuffet) lines.push("Served family-style: the chef does the full show, then the food goes in trays on the table and everyone helps themselves to seconds.")
-  // D-1006-04: the link saves a card, nothing is charged. One clause says so to avoid a
-  // surprise on the Stripe page; it is not pitched as a selling point.
-  if (opts.depositLink) lines.push(`Lock the date here (saves a card, nothing charged today): ${opts.depositLink}`)
+  // Owner 2026-12-01: the link takes a $99 deposit that comes off the total, and the
+  // first link carries the change and cancellation terms once, so nothing on the
+  // Stripe page is a surprise. Not pitched as a selling point.
+  if (opts.depositLink) lines.push(lockLinkLine(opts.depositLink), LOCK_CHANGE_TERMS)
   return lines.join("\n")
 }
 

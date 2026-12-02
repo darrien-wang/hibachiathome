@@ -169,7 +169,7 @@ export default function HibachiCateringHubPage() {
           </>
         }
         subhead={INTRO[0]}
-        chips={["Free to cancel up to 48h", "1 Chef & Grill per 28 Guests", "Our Own Chefs", "2 Proteins, Veggies, Fried Rice & Salad"]}
+        chips={["Free to reschedule up to 48h", "1 Chef & Grill per 28 Guests", "Our Own Chefs", "2 Proteins, Veggies, Fried Rice & Salad"]}
         imageAlt="Hibachi catering event in Southern California - live teppanyaki fire show"
         estimator={{
           citySlug: "socal",

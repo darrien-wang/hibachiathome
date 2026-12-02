@@ -16,6 +16,7 @@
 
 import { phone as sitePhone, siteConfig } from "@/config/site"
 import { GUEST_TIERS, LARGE_PARTY_APPETIZER_MIN } from "@/config/pricing-rules"
+import { LOCK_DEPOSIT_TERMS } from "@/lib/lock-deposit"
 
 // Built from config: written out by hand, the 优惠说明 text still stopped at
 // 25-30 after the party-size ladder was extended to 60 (2026-10-03). The
@@ -222,7 +223,8 @@ export const DEFAULT_SETTINGS: WorkbenchSettings = {
     {
       id: "deposit",
       label: "押金链接",
-      body: "To lock in your date just pop a card on file - nothing's charged today and it takes a minute: {deposit_link}",
+      // Owner 2026-12-01: the link takes a $99 deposit; its terms go with the first link, once.
+      body: `Here's the link to lock in your date: {deposit_link} ${LOCK_DEPOSIT_TERMS}`,
     },
     {
       id: "menu",

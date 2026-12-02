@@ -1427,7 +1427,7 @@ export default function QuoteBuilderClient() {
       ? "Mobile + email · price on the next screen · nothing charged"
       : step === 2
         ? "Exact price below · also by text and email · nothing charged"
-        : `We confirm within hours · free to cancel up to 48h before`
+        : `We confirm within hours · free to reschedule up to 48h before`
   const planName = isWeekdaySaverTier ? weekdaySaverPolicy.title : "Standard Plan"
   const totalLabel =
     result.totalRange.low === result.totalRange.high
@@ -1674,10 +1674,10 @@ export default function QuoteBuilderClient() {
                 onClick={() => trackEvent("deposit_start_click", { contact_surface: "quote_confirmation", quote_surface: quoteSurface, value: bookingConfirmation.estimateLow, currency: "USD" })}
                 className="mt-3 flex h-12 w-full items-center justify-center rounded-full border-2 border-flame text-base font-semibold text-flame-700 transition hover:bg-flame/5"
               >
-                Ready now? Lock your date - nothing charged today
+                Ready now? Lock your date with a $99 deposit
               </Link>
               <p className="mt-3 text-sm text-clay-700">
-                Free to change or cancel up to 48 hours before.
+                It comes off your total, and moving the date is free up to 48 hours before.
               </p>
               <p className="mt-[18px] text-[13px] text-clay-600">
                 Or{" "}
@@ -2302,9 +2302,9 @@ export default function QuoteBuilderClient() {
                     onClick={() => trackEvent("deposit_start_click", { contact_surface: "quote_step3", quote_surface: quoteSurface, value: result.totalRange.low, currency: "USD" })}
                     className="font-semibold text-flame-700 underline underline-offset-[3px]"
                   >
-                    Lock your date - nothing charged today
+                    Lock your date with a $99 deposit
                   </Link>{" "}
-                  and your date is held today. Otherwise book below and we confirm with you first.
+                  and your date is held today; it comes off your total. Otherwise book below and we confirm with you first.
                 </p>
 
                 <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:gap-4">
@@ -2408,7 +2408,7 @@ export default function QuoteBuilderClient() {
                 <div className="flex flex-col gap-2 text-[13px] leading-snug text-clay-700">
                   {[
                     "Chef confirmed by name before your party",
-                    "Free to cancel or reschedule up to 48h before",
+                    "Free to reschedule up to 48h before",
                     "Tarp under the grill, full cleanup before we leave",
                   ].map((line) => (
                     <div key={line} className="flex gap-2.5">
@@ -2458,7 +2458,7 @@ export default function QuoteBuilderClient() {
               <div className="flex flex-col gap-3 rounded-[28px] border border-ink/10 bg-surface p-6 text-sm leading-relaxed text-clay-700 shadow-organic">
                 {[
                   "Chef confirmed by name before your party",
-                  "Free to cancel or reschedule up to 48h before",
+                  "Free to reschedule up to 48h before",
                   "Tarp under the grill, full cleanup before we leave",
                 ].map((line) => (
                   <div key={line} className="flex gap-2.5">

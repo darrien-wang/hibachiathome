@@ -41,7 +41,7 @@ Want your number? The [instant quote tool](/quote) shows your price range in 30 
 
 We audited this market carefully. The advertised per-person price is rarely the whole story. Four patterns show up again and again in Los Angeles hibachi catering, as published on competitor sites:
 
-**1. Big deposits.** Several services ask $150 or more up front to hold a date. Ours is a card on file — free to change or cancel up to 48 hours before, $99 inside 48 hours.
+**1. Big deposits.** Several services ask $150 or more up front to hold a date. Ours is $99, and it comes off your total; moving your date is free up to 48 hours before.
 
 **2. One protein, or shrimp as an upcharge.** Some services quote a per-person price that covers a single protein, then charge extra for a second one or for shrimp. Ours is two proteins per guest — chicken, steak, shrimp, salmon or tofu — with grilled veggies, fried rice and salad.
 
@@ -93,7 +93,7 @@ Not sure? Send a photo with your quote request and the team will confirm the spo
 ## Step 2: Pick your date and time
 
 - **Golden hour is the move.** Start the chef about an hour before sunset — the fire show runs straight into the string-light hours.
-- **Weekends book first.** Two to three weeks ahead is comfortable for a Saturday; a card on file locks it — nothing is charged today, and the total is settled after the party. Change or cancel free up to 48 hours before; inside 48 hours a $99 late-change fee applies.
+- **Weekends book first.** Two to three weeks ahead is comfortable for a Saturday; $99 locks it and comes off your total, and the rest is settled after the party. Moving the date is free up to 48 hours before.
 - **Monday–Thursday saves real money** — $54.90/adult instead of $59.90, plus a free appetizer of your choice (gyoza, edamame or spring rolls), at any party size.
 
 ## Step 3: Count your people, then quote it
@@ -160,7 +160,7 @@ What we can give you is better: **the exact checklist we'd use to compare any at
 Several SoCal hibachi services won't show a single number until you fill in a form. Our rates are published everywhere: **$59.90/adult, $29.90/child 5–12, $599 event minimum** — and an [instant calculator](/quote) shows your price range before you type a thing. The exact total comes by text.
 
 **2. What does it take to hold a date?**
-A card on file. You can change or cancel free up to 48 hours before the party; inside 48 hours there's a $99 late-cancellation charge.
+$99, and it comes off your total. Moving the date is free up to 48 hours before the party; if you cancel, the $99 isn't refunded, and cancelling inside 48 hours adds another $99.
 
 **3. How many proteins per guest?**
 Some services include one and charge extra for a second or for shrimp. Ours is two per guest, with veggies, fried rice and salad.
@@ -186,7 +186,7 @@ Fairness requires saying it: the core show — the onion volcano, the egg toss, 
 Run any hibachi service through those seven questions — including us. If someone beats us on all seven for your date, book them and have a great party. We publish our numbers because we win that comparison more often than not:
 
 - Published price: **$59.90/adult**, calculator with no gate
-- Holding the date: **a card on file; free changes up to 48h before**
+- Holding the date: **$99, part of your total; free date changes up to 48h before**
 - Proteins: **2 per guest**, with veggies, fried rice & salad
 - Travel: **first 50 miles free**
 - Quote = price: **yes**
@@ -284,7 +284,7 @@ The grill needs cover; the party doesn't.
 
 Most clients put up a **10'×10' pop-up tent** over the chef's station. They're inexpensive new, often cheap secondhand on Facebook Marketplace, and easy to rent. **We don't supply tents** — that's on you, and I'd rather tell you now than on the day.
 
-Beyond that: guests eat indoors, or you reschedule. Cancel or move your date with 48+ hours notice at no charge.
+Beyond that: guests eat indoors, or you reschedule. Moving your date with 48+ hours notice costs nothing.
 
 ## Have I ever said no?
 
@@ -499,7 +499,7 @@ So if your place is a haul, the tip is where that lands — and if it isn't, no 
 
 ## Holding the date
 
-A card on file holds your date; you can change or cancel free up to 48 hours before, and inside 48 hours there's a $99 late-cancellation charge.
+$99 holds your date and comes off your total. Moving the date is free up to 48 hours before; if you cancel, the $99 isn't refunded, and cancelling inside 48 hours adds another $99.
 
 I mention it because deposits in this market run much higher — $150 is a number you'll see. If you're comparing services and one wants $150 before you've met the chef, ask what happens to it if your plans change.
 
@@ -550,7 +550,7 @@ For a 20-adult party in Los Angeles with no upgrades:
 | Food & chef (20 × $59.90) | $1,198 |
 | Travel (inside 50 miles) | $0 |
 | Tip at 20% | ~$240 |
-| Holding the date | A card on file; free changes up to 48 hours before |
+| Holding the date | $99 up front, part of the total; free date changes up to 48 hours before |
 | **Realistic total** | **~$1,440** |
 
 Add roughly $160 if everyone upgrades to filet. Subtract about $280 if you move it to a Tuesday.

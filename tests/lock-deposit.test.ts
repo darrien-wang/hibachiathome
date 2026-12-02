@@ -19,12 +19,15 @@ import {
   depositPaymentMethodConfiguration,
   describeSavedCard,
   lockBookingUpdate,
+  lockLinkLine,
   restAfterDeposit,
   savedCardFromPaymentIntent,
 } from "../lib/lock-deposit"
 import { ledgerProjection } from "../lib/payment-ledger"
 import { readFailure } from "../lib/payment-failure"
 import { voiceHits } from "../lib/voice-check"
+import { computeQuote, quoteSms } from "../components/admin/workbench/quote-tool"
+import { DEFAULT_SETTINGS } from "../lib/workbench-settings-shared"
 
 const META = { booking_id: "RH-20261213-0001", lead_id: "00000000-0000-4000-8000-0000000000c1", deposit_amount: "99.00", terms: "2026-12-02.1" }
 const base = {
@@ -60,7 +63,7 @@ test("lock checkout · $99 in payment mode on the Customer, the card kept for ch
   // Not a setup session any more: no SetupIntent data, no card_on_file marker for the webhook to misread.
   assert.equal("setup_intent_data" in p, false)
   assert.equal("card_on_file" in (p.metadata ?? {}), false)
-  assert.equal(p.custom_text?.submit?.message, LOCK_CHECKOUT_MESSAGE)
+  assert.equal((p.custom_text?.submit as { message?: string } | undefined)?.message, LOCK_CHECKOUT_MESSAGE)
   // Without the Dashboard configuration it stays card-only the old way: no Link, wallets still possible.
   assert.deepEqual(p.payment_method_types, ["card"])
   assert.equal(p.payment_method_configuration, undefined)
@@ -99,6 +102,19 @@ test("lock terms · the standard sentence, plain enough for a text and clean by 
     assert.doesNotMatch(text, /nothing (?:is )?charged/i)
   }
   assert.match(LOCK_CHECKOUT_MESSAGE, /This card stays on file for that fee/)
+})
+
+test("lock copy · the link in machine texts and the workbench names the $99 and where it goes, and passes the voice check", () => {
+  const line = lockLinkLine("https://rhb.link/x")
+  assert.equal(line, "You can lock your date here with a $99 deposit, which comes off your total: https://rhb.link/x")
+  // The workbench quote text: the link line, then the change and cancellation terms, once.
+  const quote = quoteSms(computeQuote({ adults: 15, kids: 0, weekdaySpecial: false, travelFee: 0 }), { depositLink: "https://rhb.link/x" })
+  assert.ok(quote.endsWith(`\n${line}\n${LOCK_CHANGE_TERMS}`), quote)
+  assert.doesNotMatch(quote, /nothing (?:is )?charged|saves a card/i)
+  // The workbench's deposit quick reply (code default) carries the standard sentence.
+  const reply = DEFAULT_SETTINGS.quick_replies.find((q) => q.id === "deposit")?.body
+  assert.equal(reply, `Here's the link to lock in your date: {deposit_link} ${LOCK_DEPOSIT_TERMS}`)
+  for (const text of [line, reply ?? "", quote]) assert.deepEqual(voiceHits(text).filter((h) => h.level === "stop"), [], text)
 })
 
 // ---- what the webhook writes -------------------------------------------------------------

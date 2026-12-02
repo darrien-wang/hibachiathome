@@ -333,6 +333,10 @@ function buildInvoiceSelfServiceLink(params: {
   }
 }
 
+// The card-on-file lock's words (D-1006-04, $0): a setup-mode session opened before 2026-12-02 can still finish.
+const LEGACY_CARD_ON_FILE_EMAIL_LEAD = "Your date is locked with Real Hibachi. Your card is on file with Stripe and nothing was charged today. You pay on the day. Your total is the cash price; card, Venmo or Zelle add fees, and your invoice shows each total."
+const legacyCardOnFileSmsStatus = (bookingId: string) => `Real Hibachi: your date is locked and booking ${bookingId} is confirmed - nothing was charged today.`
+
 /** "$99", "$19.90". */
 function dollarsText(amount: number): string {
   return `$${Number.isInteger(amount) ? amount : amount.toFixed(2)}`
@@ -383,7 +387,7 @@ async function sendDepositConfirmationEmail(params: {
   const subject = `Real Hibachi: your date is locked (booking ${bookingId})`
   // A session opened before 2026-12-02 can still finish in setup mode: it keeps the card-on-file words.
   const lead = params.cardOnFile
-    ? "Your date is locked with Real Hibachi. Your card is on file with Stripe and nothing was charged today. You pay on the day. Your total is the cash price; card, Venmo or Zelle add fees, and your invoice shows each total."
+    ? LEGACY_CARD_ON_FILE_EMAIL_LEAD
     : `Your date is locked with Real Hibachi. ${depositPaidLine(params.depositAmount)} You pay the rest on the day. Your total is the cash price; card, Venmo or Zelle add fees, and your invoice shows each total. ${LOCK_CHANGE_TERMS}`
   const text = [
     lead,
@@ -518,7 +522,7 @@ function depositConfirmationSmsText(params: {
   replyLine?: boolean
 }): string {
   const status = params.cardOnFile
-    ? `Real Hibachi: your date is locked and booking ${params.bookingId} is confirmed - nothing was charged today.`
+    ? legacyCardOnFileSmsStatus(params.bookingId)
     : `Real Hibachi: your date is locked and booking ${params.bookingId} is confirmed. ${depositPaidLine(params.depositAmount)}`
   return `${status} Please add your menu and party details here: ${params.selfServiceLink} ${GRATUITY_LINE} ${CASH_LINE}${params.replyLine ? REPLY_LINE : ""}${params.timeUnknown ? TIME_FOLLOW_UP : ""}`
 }

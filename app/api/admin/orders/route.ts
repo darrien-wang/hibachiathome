@@ -27,7 +27,7 @@ const LIST_COLUMNS = [
   "deposit_status",
   "deposit_required_cents",
   "deposit_paid_total_cents",
-  // Card on file (D-1006-04): the date was locked with a saved card, nothing charged.
+  // The saved card: a $0 card-on-file lock (D-1006-04), or since 2026-12-02 the card that paid the $99 deposit.
   "stripe_payment_method_id",
   "card_brand",
   "card_last4",

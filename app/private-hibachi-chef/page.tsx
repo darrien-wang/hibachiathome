@@ -98,7 +98,7 @@ const faqs = [
   {
     question: "Can I cancel or reschedule my chef?",
     answer:
-      "Yes. Cancel or reschedule at least 48 hours before your event at no cost. Inside 48 hours there's a $99 late-cancellation charge.",
+      "Yes. Moving your date is free with at least 48 hours' notice. If you cancel, what you paid to lock the date isn't refunded, and cancelling inside 48 hours adds a $99 fee.",
   },
 ]
 

@@ -37,6 +37,7 @@ import { PlannerPill, type PlannerSession } from "./planner-live"
 import type { WorkbenchSettings } from "@/lib/workbench-settings-shared"
 import { WEEKDAY_SPECIAL, WEEKDAY_SPECIAL_BLACKOUTS, normalizePricingTerms } from "@/config/pricing-rules"
 import { formatTaxRate } from "@/lib/sales-tax-rate"
+import { LOCK_DEPOSIT_TERMS } from "@/lib/lock-deposit"
 import { computeQuote, quoteDateLabel, quotePromiseNote, quoteSms, QUOTE_APPETIZERS, usd, type QuoteAppetizer } from "./quote-tool"
 
 // 线索弹窗 · 客服：对话 + 承诺 + 操作. Everything a person does with a lead
@@ -275,7 +276,7 @@ export function LeadDialog({
     try {
       const link = await depositLink()
       const tpl = settings.quick_replies.find((q) => q.body.includes("{deposit_link}"))
-      const text = tpl ? await fillTemplate(tpl.body) : `Here's the link to lock in your date - it saves a card and nothing is charged today: ${link}`
+      const text = tpl ? await fillTemplate(tpl.body) : `Here's the link to lock in your date: ${link} ${LOCK_DEPOSIT_TERMS}`
       setInsert({ text, nonce: Date.now() })
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "押金链接失败")

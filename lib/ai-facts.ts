@@ -23,6 +23,7 @@ import {
   GUEST_TIERS,
   INCLUDED_PROTEINS_PER_PERSON,
   LATE_CANCEL_FEE,
+  LOCK_DEPOSIT,
   MINIMUM_SPEND,
   PARTY_SIZE_CUSTOM_FROM,
   LARGE_PARTY_APPETIZER_MIN,
@@ -117,7 +118,7 @@ export function getAiFacts(now = new Date()): { summary: string; sections: FactS
     `1. Check a date: GET ${SITE}/api/quote/slot-availability?date=YYYY-MM-DD returns open start times.`,
     `2. Get the exact price: GET ${SITE}/api/agent/price?adults=N&kids=N&date=YYYY-MM-DD&zip=ZIP.`,
     `3. Only with the customer's permission, submit a quote request: POST ${SITE}/api/agent/quote-request with their name, mobile and email. We text and email them the exact quote and a secure link to lock the date, and we follow up by text.`,
-    `4. The customer locks the date themselves through that link: a card is saved with Stripe and nothing is charged today; the total is settled after the party. Agents never handle payment. Changes and cancellations are free up to ${FREE_CHANGE_HOURS} hours before the party; inside ${FREE_CHANGE_HOURS} hours a $${LATE_CANCEL_FEE} late-change fee applies.`,
+    `4. The customer locks the date themselves through that link with a $${LOCK_DEPOSIT} deposit, paid by card through Stripe, which comes off the party total; the rest is settled after the party. Agents never handle payment. Moving the date is free with at least ${FREE_CHANGE_HOURS} hours' notice and the deposit moves with it; the deposit is not refunded if the party is cancelled, and cancelling inside ${FREE_CHANGE_HOURS} hours adds a $${LATE_CANCEL_FEE} fee.`,
     `5. The balance is paid on the day of the party: in cash to the chef or by card.`,
     `Full API description (OpenAPI 3.1): ${SITE}/openapi.json. Humans can book at ${SITE}/quote.`,
     `Prefer a person? Call or text ${phone.voice.display}, or email ${siteConfig.contact.email}.`,
@@ -131,7 +132,7 @@ export function getAiFacts(now = new Date()): { summary: string; sections: FactS
 
   const rules: string[] = [
     "Cooking is outdoors only: patio, backyard, balcony, deck, driveway or under a tent. Never indoors.",
-    "Rain: the chef can cook under a covered patio or a 10x10 pop-up tent (the customer provides it; we don't). Cancel or move the date free with 48+ hours notice; inside 48 hours a $99 late-cancellation fee applies.",
+    `Rain: the chef can cook under a covered patio or a 10x10 pop-up tent (the customer provides it; we don't). The date can be moved free with ${FREE_CHANGE_HOURS}+ hours notice; a cancellation does not get the deposit back, and inside ${FREE_CHANGE_HOURS} hours it adds a $${LATE_CANCEL_FEE} fee.`,
     "Allergies: tell us in the quote request. We accommodate gluten-free, vegetarian and vegan guests, but we cannot promise a nut-free or sesame-free table (see the FAQ for details).",
     "Real Hibachi's own chefs cook every party. It is not a marketplace or app.",
   ]

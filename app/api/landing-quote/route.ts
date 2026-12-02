@@ -14,6 +14,7 @@ import { placeName } from "@/lib/first-response"
 import { cityForZip } from "@/lib/zip-city"
 import { minimumNote, partyLine } from "@/lib/landing-quote-text"
 import { isDateClosed } from "@/lib/closed-dates"
+import { LOCK_CHANGE_TERMS, lockLinkLine } from "@/lib/lock-deposit"
 import { FULL_SETUP_PER_GUEST, TABLES_CHAIRS_PER_GUEST, TRAVEL_FREE_RADIUS_MILES, calcSimpleEstimate, checkWeekdayEligibility } from "@/config/pricing-rules"
 
 // Rentals, said up front (2026-09-27 audit): tables/chairs/plates was the
@@ -440,7 +441,8 @@ export async function POST(request: NextRequest) {
           // first "N adults" in our texts as the party size.
           `Real Hibachi: your ${cityLabel} hibachi price is ${money(total)} for ${guestsLine} (${planLabel}${eventDate ? `, ${dateLine}` : ""})${minimum ? ` - ${minimum}` : ""}.`,
           travelLine,
-          dayClosed ? null : `You can lock your date here, with a card on file and nothing charged today: ${depositUrl}`,
+          // The lock charges a $99 deposit that comes off the total (owner 2026-12-01).
+          dayClosed ? null : lockLinkLine(depositUrl),
           // The single most-asked question in the 09-13..09-27 audit (10+ threads),
           // and the one that cost a corporate customer his plates on the day: say it
           // before they have to ask. Numbers come from config/pricing-rules.
@@ -474,7 +476,7 @@ export async function POST(request: NextRequest) {
           ? `Travel: the first ${TRAVEL_FREE_RADIUS_MILES} miles from our West Covina location are free, then $1 per mile, confirmed from your address.`
           : `Travel is free within ${TRAVEL_FREE_RADIUS_MILES} miles of our West Covina location, confirmed from your address.`,
       "",
-      ...(dayClosed ? [] : [`You can lock your date here, with a card on file and nothing charged today: ${depositUrl}`, ""]),
+      ...(dayClosed ? [] : [lockLinkLine(depositUrl), LOCK_CHANGE_TERMS, ""]),
       "Included: chef, mobile teppanyaki grill, 2 proteins per guest, fried rice, vegetables, salad and the live show.",
       RENTALS_LINE,
       "If you have any questions, please reply to this email or text (213) 770-7788.",
