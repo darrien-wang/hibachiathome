@@ -7,7 +7,7 @@ export const PORTIONS = [
   { label: "Colossal Shrimp 16/22", amount: "5 pcs" },
   { label: "Jumbo Scallops 10/20", amount: "4 oz" },
   { label: "Filet Mignon", amount: "4.5 oz" },
-  { label: "Lobster Tail", amount: "6 oz" },
+  { label: "Lobster Tail", amount: "5 oz" },
   { label: "Fried Rice", amount: "8 oz" },
   { label: "Vegetables", amount: "4 oz" },
   { label: "Side Salad", amount: "1 serving" },

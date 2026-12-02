@@ -22,7 +22,7 @@ const REGULAR = [
 const PREMIUM = [
   { name: "Filet Mignon", desc: "4.5 oz", qty: "+$8" },
   { name: "Jumbo Scallops 10/20", desc: "4 oz", qty: "+$6" },
-  { name: "Lobster Tail", desc: "6 oz wild-caught Caribbean spiny", qty: "+$12" },
+  { name: "Lobster Tail", desc: "5 oz wild-caught Caribbean spiny", qty: "+$12" },
 ] as const
 
 const TABS: Array<{ id: Tab; label: string }> = [

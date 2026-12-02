@@ -45,7 +45,7 @@ Formas de pago: efectivo o tarjeta — el saldo se paga el día de tu fiesta.`,
     question: "¿Cuánta comida recibe cada invitado?",
     answer: `Cada adulto recibe 2 proteínas más todas las guarniciones — estas son las porciones exactas, por escrito:
 
-- Pollo: 5 oz | Bistec: 4.5 oz | Salmón: 4 oz | Camarones: 5 jumbo, sin cola | Callos de hacha: 4 oz jumbo (10/20 ct) | Filete miñón: 4.5 oz | Cola de langosta: 6 oz
+- Pollo: 5 oz | Bistec: 4.5 oz | Salmón: 4 oz | Camarones: 5 jumbo, sin cola | Callos de hacha: 4 oz jumbo (10/20 ct) | Filete miñón: 4.5 oz | Cola de langosta: 5 oz
 - Arroz frito: 8 oz por persona
 - Verduras a la plancha: 4 oz por persona
 - Ensalada con aderezo de jengibre: 1 por persona

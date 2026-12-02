@@ -46,7 +46,7 @@ Payment: cash or card — the balance is paid on the day of your party.`,
     question: "How much food does each guest get?",
     answer: `Every adult guest gets 2 proteins plus all the sides - here are the exact portions, in writing:
 
-- Chicken: 5 oz | Steak: 4.5 oz | Salmon: 4 oz | Shrimp: 5 jumbo, tail-off | Scallops: 4 oz jumbo (10/20 ct) | Filet mignon: 4.5 oz | Lobster tail: 6 oz
+- Chicken: 5 oz | Steak: 4.5 oz | Salmon: 4 oz | Shrimp: 5 jumbo, tail-off | Scallops: 4 oz jumbo (10/20 ct) | Filet mignon: 4.5 oz | Lobster tail: 5 oz
 - Fried rice: 8 oz per person
 - Grilled vegetables: 4 oz per person
 - Side salad with ginger dressing: 1 per person
