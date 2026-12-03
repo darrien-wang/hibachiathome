@@ -27,11 +27,11 @@ BIG_TABLE = 20  # 超过这个数算大单，Blu 优先，不看两周账
 JOHN_MAX_HEADS = 20  # John 也偏新手，单独炒不超过这个数
 VETERANS = ["Blu", "Gary"]  # 老手。两位及以上的单有一位带队，其余的人不受人数上限
 JUNIOR = "Eason"  # 只炒每人 15 以下，一周 1–2 单就行，量大时多接
-HELPER = "易非"  # 不独立出台，不进轮转；超过 28 人的单有空才带
+HELPER = "易非"  # 不独立出台，不进轮转；超过 30 人的单有空才带
 RANK = LEADS + [JUNIOR]
 TARGET_MIN, TARGET_MAX = 30, 40
 JUNIOR_MAX_HEADS = 15
-HELPER_OVER = 28
+HELPER_OVER = 30
 WINDOW_DAYS = 14  # 近两个月约 69% 的人数是开场前 14 天内才订的，太早派后面就不均了
 MIN_GAP_MIN = 180  # 同一位师傅同一天两场，开场至少隔这么久才不算撞
 

@@ -307,7 +307,7 @@ export default function HibachiAtHomePage() {
             <div className="grid grid-cols-3 gap-2.5">
               {[
                 { big: "500+", label: "Parties Served" },
-                { big: "1 per 28", label: "A Dedicated Chef & Griddle per 28 Guests" },
+                { big: "1 per 30", label: "A Dedicated Chef & Griddle per 30 Guests" },
                 { big: "48h", label: "Free Reschedule Window" },
               ].map((c) => (
                 <div key={c.label} className="flex flex-col gap-1 rounded-2xl bg-surface/70 p-3.5">

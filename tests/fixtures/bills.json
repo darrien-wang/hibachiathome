@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-18T21:35:28.446Z",
+  "generatedAt": "2026-12-03T19:31:07.605Z",
   "source": "v0-real-hibachi-invoice-generator lib/pricing.ts",
   "constants": {
     "CREDIT_CARD_FEE_RATE": 0.04,
@@ -9,7 +9,7 @@
     "PRICING_TERMS_V2_FROM": "2026-10-06T07:00:00.000Z",
     "CARD_PROCESSING_RATE": 0.03,
     "ZELLE_VENMO_RATE": 0.04,
-    "GUESTS_PER_CHEF": 28
+    "GUESTS_PER_CHEF": 30
   },
   "bills": [
     {

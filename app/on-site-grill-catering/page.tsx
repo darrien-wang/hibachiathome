@@ -53,7 +53,7 @@ const faqs = [
   {
     question: "Can I hire someone to grill for a party?",
     answer:
-      "Yes — that is exactly what a hibachi chef is. The chef arrives with a teppanyaki grill, propane and all the ingredients, sets up in your backyard, driveway or patio, and cooks course by course in front of your guests. You don't buy, prep, grill or clean a single thing. Most parties are 10 to 40 guests; bigger groups get one chef and grill per 28 guests.",
+      "Yes — that is exactly what a hibachi chef is. The chef arrives with a teppanyaki grill, propane and all the ingredients, sets up in your backyard, driveway or patio, and cooks course by course in front of your guests. You don't buy, prep, grill or clean a single thing. Most parties are 10 to 40 guests; bigger groups get one chef and grill per 30 guests.",
   },
   {
     question: "Is a hibachi chef the same as BBQ catering?",

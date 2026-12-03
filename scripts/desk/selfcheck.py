@@ -277,7 +277,7 @@ def check(name: str, ok: bool, run: Run | None = None, detail: str = "") -> None
 
 # Paid heads the dispatch rule is checked at against lib/dispatch-plan.ts ruleChefs: none, the edges of one, two and
 # three chefs, past the cap.
-RULE_HEADS = [0, 1, 27.5, 28, 28.5, 56, 56.5, 84.5, 500]
+RULE_HEADS = [0, 1, 29.5, 30, 30.5, 60, 60.5, 90.5, 500]
 
 
 def rules_match_the_ts_export() -> None:

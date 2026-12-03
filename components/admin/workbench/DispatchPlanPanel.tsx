@@ -5,7 +5,7 @@ import { adminJson } from "./api"
 import { Tag } from "./ui"
 import { tell } from "./ask"
 import type { OrderRow, OrderStaffingRow } from "./helpers"
-import { MAX_CHEFS, type DispatchPlan, type LintIssue } from "@/lib/dispatch-plan"
+import { GUESTS_PER_CHEF, MAX_CHEFS, type DispatchPlan, type LintIssue } from "@/lib/dispatch-plan"
 import { lintOrderStaffing, orderPaidHeads, planForOrder } from "@/lib/dispatch-plan-order"
 
 // 派工计划（老板 2026-10-17）：这一单几位师傅、几台灶、站位怎么摆，以及这个数是哪来的——
@@ -118,7 +118,7 @@ export function DispatchPlanPanel({
           <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void save(false)}>
             {busy ? "保存中…" : "保存"}
           </button>
-          <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void save(true)} title="回到按人头的规则（28 人一位师傅一台灶）">
+          <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void save(true)} title={`回到按人头的规则（${GUESTS_PER_CHEF} 人一位师傅一台灶）`}>
             按规则
           </button>
         </div>

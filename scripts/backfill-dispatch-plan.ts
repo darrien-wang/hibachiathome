@@ -8,7 +8,7 @@
 // same names lib/supabase.ts reads).
 //
 // 1. Every upcoming order (event_start from today, not cancelled) gets a plan
-//    by the headcount rule (lib/dispatch-plan.ts, 28 paid heads a chef and
+//    by the headcount rule (lib/dispatch-plan.ts, 30 paid heads a chef and
 //    grill) unless the owner already set one.
 // 2. Every outbound text / email of the last 60 days (lead_touchpoints
 //    sms_outbound / email_outbound) is read for a staffing promise. Each one

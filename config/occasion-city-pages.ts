@@ -127,7 +127,7 @@ export const OCCASION_CITY_COMBOS: OccasionCityCombo[] = [
     city: "san-diego",
     localIntro: [
       "San Diego weddings pull everyone to the coast, and the smartest couples put the rehearsal dinner on a Mission Bay patio or a Carlsbad backyard instead of another restaurant back room. The marine layer burns off, the grill lights up, and the wedding weekend starts a day early.",
-      "For micro-weddings up to about 100, we run one chef and grill per 28 guests — ceremony to dinner without changing venues.",
+      "For micro-weddings up to about 100, we run one chef and grill per 30 guests — ceremony to dinner without changing venues.",
     ],
   },
   {

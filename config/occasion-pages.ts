@@ -254,7 +254,7 @@ export const occasionPages: OccasionPage[] = [
       {
         question: "How many people can you serve?",
         answer:
-          "One chef comfortably serves up to 28 guests; for bigger reunions we bring a second chef and grill so both ends of the party get the full show. Tell us your headcount in the quote and we'll set it up right.",
+          "One chef comfortably serves up to 30 guests; for bigger reunions we bring a second chef and grill so both ends of the party get the full show. Tell us your headcount in the quote and we'll set it up right.",
       },
       PRICE_FAQ,
     ],
@@ -719,7 +719,7 @@ export const EXTRA_OCCASIONS: OccasionPage[] = [
       {
         question: "Can you handle a big quinceañera guest list?",
         answer:
-          "Yes — one chef serves up to 28 guests with the full show, and larger celebrations get additional chefs and grills so every table has a front row. Tell us your headcount in the quote and we'll staff it right.",
+          "Yes — one chef serves up to 30 guests with the full show, and larger celebrations get additional chefs and grills so every table has a front row. Tell us your headcount in the quote and we'll staff it right.",
       },
       SPACE_FAQ,
       PRICE_FAQ,
@@ -899,7 +899,7 @@ export const EXTRA_OCCASIONS: OccasionPage[] = [
       "Hibachi catering for rehearsal dinners, welcome parties, and intimate backyard weddings across Southern California. Private chef, live fire show, from $59.90/person — the wedding meal nobody forgets.",
     intro: [
       "The wedding weekend has one meal where you're allowed to have actual fun: the rehearsal dinner. Two families meeting for the first time need something to react to together — and a chef sending a flame over the grill beats forced toasts every time.",
-      "We cater the wedding-weekend moments where hibachi shines: rehearsal dinners, welcome parties for out-of-town guests, backyard micro-weddings, and day-after brunches. One chef and grill per 28 guests, so a 60-person dinner runs as smoothly as a table for 12.",
+      "We cater the wedding-weekend moments where hibachi shines: rehearsal dinners, welcome parties for out-of-town guests, backyard micro-weddings, and day-after brunches. One chef and grill per 30 guests, so a 60-person dinner runs as smoothly as a table for 12.",
     ],
     moments: [
       {
@@ -951,7 +951,7 @@ export const EXTRA_OCCASIONS: OccasionPage[] = [
       {
         question: "Can you cater our actual wedding reception?",
         answer:
-          "For intimate weddings — backyard ceremonies, micro-weddings, elopement dinners up to about 100 guests — absolutely: we run one chef and grill per 28 guests under a single booking. For a formal plated reception for 150+, we'll be honest: that's banquet territory, and where we shine instead is the rehearsal dinner, welcome party, or after-party of that same weekend.",
+          "For intimate weddings — backyard ceremonies, micro-weddings, elopement dinners up to about 100 guests — absolutely: we run one chef and grill per 30 guests under a single booking. For a formal plated reception for 150+, we'll be honest: that's banquet territory, and where we shine instead is the rehearsal dinner, welcome party, or after-party of that same weekend.",
       },
       {
         question: "How does a hibachi rehearsal dinner work?",

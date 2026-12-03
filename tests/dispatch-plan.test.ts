@@ -14,21 +14,32 @@ const fixture = JSON.parse(readFileSync("tests/fixtures/bills.json", "utf8")) as
 
 test("mirror · GUESTS_PER_CHEF is the invoice engine's", () => {
   assert.equal(GUESTS_PER_CHEF, fixture.constants.GUESTS_PER_CHEF)
-  assert.equal(GUESTS_PER_CHEF, 28)
+  assert.equal(GUESTS_PER_CHEF, 30) // owner 2026-12-03 (was 28)
 })
 
 test("rule · the plan's chef count and the quote's calcChefCount agree at every party size that matters", () => {
-  for (const n of [1, 8, 20, 28, 29, 40, 56, 57, 60, 84, 85]) {
+  for (const n of [1, 8, 20, 28, 29, 30, 31, 40, 56, 57, 60, 61, 84, 85, 90, 91]) {
     assert.equal(ruleChefs(n), calcChefCount(n), `${n} guests`)
   }
-  assert.equal(rulePlan(30).grills, 2)
+  assert.equal(rulePlan(30).grills, 1)
+  assert.equal(rulePlan(31).grills, 2)
+})
+
+test("rule · one chef up to 30, two up to 60, three up to 90 (owner 2026-12-03, was 28)", () => {
+  for (const [n, chefs] of [[29, 1], [30, 1], [31, 2], [60, 2], [61, 3], [90, 3], [91, 4]]) {
+    assert.equal(calcChefCount(n), chefs, `quote: ${n} guests`)
+    assert.equal(ruleChefs(n), chefs, `plan: ${n} paid heads`)
+  }
+  assert.equal(ruleChefs(30.5), 2, "30 adults + 1 kid is past the line")
 })
 
 test("order · paid heads and the plan off an order row (Eileen: 29 adults + 2 kids, no plan column)", () => {
   const eileen = { guest_adult_count: 29, guest_child_count: 2, invoice_data: { mode: "detailed", adultCount: 29, childCount: 2, guests: [] }, event_start: "2026-10-17T18:00:00+00:00", dispatch_plan: null }
   assert.equal(orderPaidHeads(eileen), 30)
-  assert.equal(planForOrder(eileen).chefs, 2)
-  assert.equal(planForOrder({ ...eileen, dispatch_plan: { chefs: 1, grills: 1, source: "owner" } }).chefs, 1)
+  // The kids count half: 30 paid heads, one chef by the rule since 2026-12-03; one more adult is two.
+  assert.equal(planForOrder(eileen).chefs, 1)
+  assert.equal(planForOrder({ ...eileen, guest_adult_count: 30, invoice_data: { ...eileen.invoice_data, adultCount: 30 } }).chefs, 2)
+  assert.equal(planForOrder({ ...eileen, dispatch_plan: { chefs: 2, grills: 2, source: "owner" } }).chefs, 2)
 })
 
 test("order · hours to the party compare Pacific wall clocks (event_start is stored as if UTC)", () => {
@@ -89,9 +100,10 @@ test("promise · a crew next to the general line still counts", () => {
   assert.deepEqual(pick(parseStaffingPromise("Both chefs have their own style, so it's two shows in one.")), [2, 2], "both chefs are two chefs")
 })
 
-test("lint · a one-chef owner plan on 30 heads is flagged against the rule, one week out as a warning", () => {
-  const issues = lintStaffing({ plan: { chefs: 1, grills: 1, source: "owner" }, heads: 30, cooks: 1, helpers: 0, hoursToParty: 7 * 24 })
+test("lint · a one-chef owner plan on 31 heads is flagged against the rule, one week out as a warning; on 30 it is the rule", () => {
+  const issues = lintStaffing({ plan: { chefs: 1, grills: 1, source: "owner" }, heads: 31, cooks: 1, helpers: 0, hoursToParty: 7 * 24 })
   assert.deepEqual(issues.map((x) => [x.code, x.severity]), [["grills_below_rule", "warning"]])
+  assert.deepEqual(lintStaffing({ plan: { chefs: 1, grills: 1, source: "owner" }, heads: 30, cooks: 1, helpers: 0, hoursToParty: 7 * 24 }), [])
 })
 
 function pick(p: { chefs: number; grills: number } | null): [number, number] | null {

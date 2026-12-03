@@ -21,7 +21,7 @@ const URL = `${BASE_URL}/hibachi-catering`
 export const metadata: Metadata = {
   title: "Hibachi Catering Los Angeles, OC & San Diego | From $59.90/Person",
   description:
-    "Hibachi catering for parties and events across Southern California — chef, teppanyaki grill, and live fire show at your home or venue. Published pricing from $59.90/adult, one chef per 28 guests, any party size.",
+    "Hibachi catering for parties and events across Southern California — chef, teppanyaki grill, and live fire show at your home or venue. Published pricing from $59.90/adult, one chef per 30 guests, any party size.",
   alternates: { canonical: URL },
   openGraph: {
     title: "Hibachi Catering Los Angeles, OC & San Diego | Real Hibachi",
@@ -43,7 +43,7 @@ export const metadata: Metadata = {
 }
 
 const included = [
-  "Professional hibachi chef & mobile teppanyaki grill per 28 guests",
+  "Professional hibachi chef & mobile teppanyaki grill per 30 guests",
   "2 regular proteins per guest (chicken, steak, shrimp, salmon, or tofu)",
   "Garlic butter fried rice, fresh vegetables & house salad",
   "Live cooking show — fire tricks, egg toss, chef entertainment",
@@ -53,7 +53,7 @@ const faqs = [
   {
     question: "How does hibachi catering work for a big event?",
     answer:
-      "One chef and one teppanyaki grill serve up to 28 guests. Larger events simply get more crews — one per 28 guests — under a single booking, one point of contact, and one bill. A 100-person party runs four grills cooking simultaneously so everyone eats hot food at the same time.",
+      "One chef and one teppanyaki grill serve up to 30 guests. Larger events simply get more crews — one per 30 guests — under a single booking, one point of contact, and one bill. A 100-person party runs four grills cooking simultaneously so everyone eats hot food at the same time.",
   },
   {
     question: "How much does hibachi catering cost?",
@@ -89,7 +89,7 @@ const faqs = [
 
 const INTRO = [
   "Hibachi catering turns any gathering into dinner and a show: our chefs bring the teppanyaki grills to your home, office, or venue and cook live for parties of 10 to 100+.",
-  "One chef and grill per 28 guests, published pricing, and a single booking no matter how big the guest list — serving Los Angeles, Orange County, San Diego, and the Inland Empire.",
+  "One chef and grill per 30 guests, published pricing, and a single booking no matter how big the guest list — serving Los Angeles, Orange County, San Diego, and the Inland Empire.",
 ]
 
 export default function HibachiCateringHubPage() {
@@ -169,7 +169,7 @@ export default function HibachiCateringHubPage() {
           </>
         }
         subhead={INTRO[0]}
-        chips={["Free to reschedule up to 48h", "1 Chef & Grill per 28 Guests", "Our Own Chefs", "2 Proteins, Veggies, Fried Rice & Salad"]}
+        chips={["Free to reschedule up to 48h", "1 Chef & Grill per 30 Guests", "Our Own Chefs", "2 Proteins, Veggies, Fried Rice & Salad"]}
         imageAlt="Hibachi catering event in Southern California - live teppanyaki fire show"
         estimator={{
           citySlug: "socal",

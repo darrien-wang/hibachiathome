@@ -1150,7 +1150,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you cook for a big extended-family party?",
         answer:
-          "Yes. We add a second chef past 28 guests — give us the number when you book and we will scope it. Kids 5-12 are $29.90 and kids under 5 eat free, which matters at a family party.",
+          "Yes. We add a second chef past 30 guests — give us the number when you book and we will scope it. Kids 5-12 are $29.90 and kids under 5 eat free, which matters at a family party.",
       },
       {
         question: "Our backyard is small and paved. Is that a problem?",
@@ -1887,7 +1887,7 @@ export const cityPages: CityPage[] = [
       {
         question: "How many guests can you handle at one event?",
         answer:
-          "Any size. One chef comfortably serves up to 28 guests; for larger reunions we bring additional chefs and grills. You still make just one reservation.",
+          "Any size. One chef comfortably serves up to 30 guests; for larger reunions we bring additional chefs and grills. You still make just one reservation.",
       },
       {
         question: "What does hibachi at home cost in Anaheim?",
@@ -3553,7 +3553,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you do a wedding welcome dinner or rehearsal night?",
         answer:
-          "Yes, and it is one of the best uses of the format: a show instead of a seated service, everyone at one long table, and no venue minimum. One chef cooks for up to 28 guests; larger groups get a second chef and a second grill so the whole party eats at the same time.",
+          "Yes, and it is one of the best uses of the format: a show instead of a seated service, everyone at one long table, and no venue minimum. One chef cooks for up to 30 guests; larger groups get a second chef and a second grill so the whole party eats at the same time.",
       },
       {
         question: "What does hibachi at home cost in Santa Barbara?",
@@ -3743,7 +3743,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you handle 30 or more guests?",
         answer:
-          "Yes. One chef serves up to 28 guests; past that we send a second chef and grill so everyone eats together. Give us the count when you book and the quote reflects it.",
+          "Yes. One chef serves up to 30 guests; past that we send a second chef and grill so everyone eats together. Give us the count when you book and the quote reflects it.",
       },
       {
         question: "What does hibachi at home cost in San Pedro?",
@@ -3833,7 +3833,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you do a party of 20 to 30?",
         answer:
-          "Yes. One chef serves up to 28 guests, and a second chef and grill come for larger groups so everyone eats at once. Lakewood yards hold that many easily.",
+          "Yes. One chef serves up to 30 guests, and a second chef and grill come for larger groups so everyone eats at once. Lakewood yards hold that many easily.",
       },
       {
         question: "What does hibachi at home cost in Lakewood?",
@@ -3923,7 +3923,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you handle 30 guests?",
         answer:
-          "Yes. One chef serves up to 28 guests; larger parties get a second chef and grill so everyone eats together. Give us the count and the quote reflects it.",
+          "Yes. One chef serves up to 30 guests; larger parties get a second chef and grill so everyone eats together. Give us the count and the quote reflects it.",
       },
       {
         question: "What does hibachi at home cost in Cerritos?",
@@ -4103,7 +4103,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you serve 30 to 40 guests?",
         answer:
-          "Yes. One chef serves up to 28 guests; larger parties get a second chef and grill so everyone eats together. Encino lots hold that many easily, and we can bring tables and chairs.",
+          "Yes. One chef serves up to 30 guests; larger parties get a second chef and grill so everyone eats together. Encino lots hold that many easily, and we can bring tables and chairs.",
       },
       {
         question: "What does hibachi at home cost in Encino?",
@@ -4193,7 +4193,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you handle 40 guests?",
         answer:
-          "Yes. One chef serves up to 28 guests; past that we send a second chef and grill so everyone eats together. Give us the count and the quote reflects it.",
+          "Yes. One chef serves up to 30 guests; past that we send a second chef and grill so everyone eats together. Give us the count and the quote reflects it.",
       },
       {
         question: "What does hibachi at home cost in Chatsworth?",
@@ -4283,7 +4283,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you do a party of 25?",
         answer:
-          "Yes. One chef serves up to 28 guests, and a second chef and grill come for larger groups so everyone eats at once. We can bring tables and chairs if the yard needs them.",
+          "Yes. One chef serves up to 30 guests, and a second chef and grill come for larger groups so everyone eats at once. We can bring tables and chairs if the yard needs them.",
       },
       {
         question: "What does hibachi at home cost in North Hollywood?",
@@ -4373,7 +4373,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you handle 30 or 40 guests?",
         answer:
-          "Yes. One chef serves up to 28 guests; larger parties get a second chef and grill so everyone eats together. Give us the count and the quote reflects it.",
+          "Yes. One chef serves up to 30 guests; larger parties get a second chef and grill so everyone eats together. Give us the count and the quote reflects it.",
       },
       {
         question: "What does hibachi at home cost in Buena Park?",
@@ -4463,7 +4463,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you serve 35 guests?",
         answer:
-          "Yes. One chef serves up to 28 guests; larger parties get a second chef and grill so everyone eats together. Give us the count when you book and the quote reflects it.",
+          "Yes. One chef serves up to 30 guests; larger parties get a second chef and grill so everyone eats together. Give us the count when you book and the quote reflects it.",
       },
       {
         question: "What does hibachi at home cost in Fullerton?",
@@ -4643,7 +4643,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you handle 40 guests?",
         answer:
-          "Yes. One chef serves up to 28 guests; past that we send a second chef and grill so everyone eats together. Give us the count and the quote reflects it.",
+          "Yes. One chef serves up to 30 guests; past that we send a second chef and grill so everyone eats together. Give us the count and the quote reflects it.",
       },
       {
         question: "What does hibachi at home cost in Simi Valley?",

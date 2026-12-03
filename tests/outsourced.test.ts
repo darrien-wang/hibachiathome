@@ -57,7 +57,7 @@ test("mark · on and off keeps the rest of the plan exactly as stored", () => {
 test("mark · invisible to the plan readers (chef sheet, rule, lint read normalizeDispatchPlan)", () => {
   assert.equal(normalizeDispatchPlan({ outsourced: MARK }), null)
   assert.deepEqual(normalizeDispatchPlan({ ...OWNER_PLAN, outsourced: MARK }), normalizeDispatchPlan(OWNER_PLAN))
-  const order = { guest_adult_count: 30, guest_child_count: 0, invoice_data: null, event_start: "2026-11-21T17:00:00+00:00" }
+  const order = { guest_adult_count: 31, guest_child_count: 0, invoice_data: null, event_start: "2026-11-21T17:00:00+00:00" }
   assert.deepEqual(planForOrder({ ...order, dispatch_plan: { outsourced: MARK } }), planForOrder({ ...order, dispatch_plan: null }))
   assert.equal(planForOrder({ ...order, dispatch_plan: { outsourced: MARK } }).chefs, 2)
 })

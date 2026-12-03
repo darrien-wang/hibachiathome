@@ -227,7 +227,7 @@ export function calculateQuote(input: QuoteInput, travelFeeRangeOverride?: Quote
       : 0
   const tablewareFee = input.tablewareRental ? roundCurrency(guestCount * FULL_SETUP_PER_GUEST) + whiteClothFee : 0
 
-  // One chef per 28 guests, one call-out fee per chef — currently waived.
+  // One chef per 30 guests, one call-out fee per chef — currently waived.
   const chefCount = calcChefCount(guestCount)
   const callOutFeeWaived = isPromotionActive("call_out_fee_waived")
   const callOutFee = callOutFeeWaived ? 0 : roundCurrency(chefCount * CALL_OUT_FEE_PER_CHEF)

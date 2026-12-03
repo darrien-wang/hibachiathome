@@ -243,7 +243,8 @@ export function calcTravelFee(drivingMiles: number | null | undefined): number {
 // Call-out fee — one per chef on site
 // ---------------------------------------------------------------
 export const CALL_OUT_FEE_PER_CHEF = 40
-export const GUESTS_PER_CHEF = 28
+/** One chef and one grill per this many guests (owner 2026-12-03: 30, was 28). */
+export const GUESTS_PER_CHEF = 30
 
 /**
  * Headcount includes under-5s: chef staffing tracks people at the table,

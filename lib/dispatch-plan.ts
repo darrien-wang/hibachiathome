@@ -16,9 +16,10 @@
 /**
  * One chef and one grill serve up to this many paid heads; past it a second
  * chef and grill, past twice it a third (the city pages say "One chef serves
- * up to 28 guests; past that we send a second chef and grill"). Owner
+ * up to 30 guests; past that we send a second chef and grill"). Owner
  * 2026-10-13 on Stacy's 29: still one chef unless the customer asks - that is
  * what the owner override is for, the rule itself stays at the quoted number.
+ * Owner 2026-12-03: 30 a chef (was 28).
  */
 import { GUESTS_PER_CHEF } from "@/config/pricing-rules"
 export { GUESTS_PER_CHEF }

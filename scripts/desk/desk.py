@@ -3518,7 +3518,7 @@ def cmd_order(a):
         # gets and where they stand. Lives on the order (orders.dispatch_plan,
         # lib/dispatch-plan.ts), read by the prep sheet and the day map; set by
         # the owner here or in the order dialog, else by the headcount rule
-        # (28 paid heads a chef), else by what the desk promised the customer
+        # (30 paid heads a chef), else by what the desk promised the customer
         # in a text (promise capture). Eileen 10-17: "two stations" promised
         # by text, one grill on the day - the promise had nowhere to land.
         payload = {"action": "set_dispatch_plan", "order_id": order["id"]}
@@ -4569,7 +4569,7 @@ def main(argv=None):
     p.add_argument("--chefs", type=int, metavar="N", help="dispatch plan: chefs on this party (owner override; the prep sheet and day map read it)")
     p.add_argument("--grills", type=int, metavar="N", help="dispatch plan: grills (defaults to --chefs)")
     p.add_argument("--stations", help="dispatch plan: where the chefs stand, printed on the prep sheet, e.g. \"two U shapes, each chef at an open end, by the pool\"")
-    p.add_argument("--plan-rule", action="store_true", help="dispatch plan: back to the headcount rule (28 paid heads a chef and grill)")
+    p.add_argument("--plan-rule", action="store_true", help="dispatch plan: back to the headcount rule (30 paid heads a chef and grill)")
     p.add_argument("--travel-miles", type=float, help="driving miles from base (desk travel <address>); the invoice prices travel from this")
     p.add_argument("--travel-fee", help="fixed customer travel fee in dollars (a concession, e.g. the quoted amount); "
                                         "miles stay for the chef's pay; 'none' prices by miles again")

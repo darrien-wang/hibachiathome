@@ -3,7 +3,7 @@ import { test } from "node:test"
 
 import { planTiers } from "../lib/dispatch"
 
-// Owner 2026-11-13: a party over 28 guests needs at least 2 people. The day map
+// Owner 2026-11-13: a party over 30 guests needs at least 2 people. The day map
 // said "5 chefs" for 12-05 while Shirley (39 guests, 2 chefs) rode one line.
 const P = { busyMinMinutes: 90, busyMaxMinutes: 120, arriveEarlyMinutes: 10 }
 // 12:00 PM Marie, 7:00 PM Shirley (needs 2), 20 minutes apart.
