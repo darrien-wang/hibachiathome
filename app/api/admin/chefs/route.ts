@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { createServerSupabaseClient } from "@/lib/supabase"
 import { can, resolveAdminActor, type AdminActor } from "@/lib/admin-auth"
-import { chefPayCents, chefPayCentsFrac, docState, payableHeads, tableChairCents, taxMissing, travelCompCents, CARD_FEE_RATE, CHAIR_ONLY_CENTS, KID_HEAD_FACTOR, TABLE_CHAIR_PER_HEAD_CENTS, TABLE_ONLY_CENTS, TRAVEL_FREE_MILES, TRAVEL_BASE_CENTS, TRAVEL_PER_MILE_CENTS, REVIEW_PLAIN_CENTS, REVIEW_PHOTO_CENTS, PREP_FEE_PER_ADULT_CENTS, applyChefPayRule, describeChefPayRule, normalizeChefPayRule, type ChefPayRule, type ChefRate, type HeadCounts } from "@/lib/chef-pay"
+import { chefPayCents, chefPayCentsFrac, docState, payableHeads, tableChairCents, taxMissing, travelCompCents, CARD_FEE_RATE, CHAIR_ONLY_CENTS, KID_HEAD_FACTOR, TABLE_CHAIR_PER_HEAD_CENTS, TABLE_ONLY_CENTS, TRAVEL_FREE_MILES, TRAVEL_BASE_CENTS, TRAVEL_PER_MILE_CENTS, REVIEW_PLAIN_CENTS, REVIEW_PHOTO_CENTS, prepFeeCentsOf, applyChefPayRule, describeChefPayRule, normalizeChefPayRule, type ChefPayRule, type ChefRate, type HeadCounts } from "@/lib/chef-pay"
 import { randomBytes } from "node:crypto"
 import { partyHeadCounts, weightedHeads } from "@/lib/party-heads"
 import { setupCountsOf, type InvoiceLite } from "@/lib/prep-bom"
@@ -384,8 +384,9 @@ function shiftOf(a: Assignment, o: OrderLite, team: Assignment[], staffById: Map
   const heads = payableHeads(counts) / n
   const pay = a.pay_cents ?? (fixed != null ? fixed : s ? chefPayCentsFrac(rateOf(s), heads) : 0)
   const tables = a.tables_cents ?? (fixed != null ? 0 : Math.round(tableChairCents(tableHeads, setupPieces) / n))
-  // 食材加工费：后勤备的料，每个成人 $1（按发票上的大人数，不受特殊人头规则影响），同场平分。
-  const prepFee = a.prep_fee_cents ?? (fixed != null ? 0 : o.logi_prepped ? Math.round((comp.counts.adults * PREP_FEE_PER_ADULT_CENTS) / n) : 0)
+  // 食材加工费：后勤备的料，每个成人 $1、收费小孩 $0.50（老板 2026-12-05），免费小孩不扣；
+  // 按发票上的人数，不受特殊人头规则影响，同场平分。
+  const prepFee = a.prep_fee_cents ?? (fixed != null ? 0 : o.logi_prepped ? Math.round(prepFeeCentsOf(comp.counts) / n) : 0)
   // 发票里程和按地址实量，取大的（老板 2026-10-23）：发票量少了师傅就吃亏——
   // John 10/23 Desert Hot Springs 发票 94 mi、实际约 101 mi。以前只在发票没量或
   // 不到 50 mi 时才实量（2026-10-04，Niko/Nasim West Hills 53.7 mi）。客户那头免不免

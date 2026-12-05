@@ -21,7 +21,7 @@ export type ShiftRow = {
   /** 桌椅 $4/人、路费(超50mi×$1)——结算明细的另外两条腿（好评是 chef 级逐条记录）。 */
   tablesCents: number
   travelCents: number
-  /** 食材加工费：后勤备的料，每个成人 $1，从师傅这场扣（老板 2026-10-13）。 */
+  /** 食材加工费：后勤备的料，每个成人 $1（老板 2026-10-13）、收费小孩 $0.50（2026-12-05 起），从师傅这场扣。 */
   prepFeeCents: number
   counts: { adults: number; kids: number; littles: number }
   /** 谈价时定在线索上的特殊人头规则（发票按大人备料、工钱按小孩算），counts 已经按它算过。 */

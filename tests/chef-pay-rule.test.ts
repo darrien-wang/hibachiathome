@@ -4,7 +4,7 @@
 //   npm test
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { applyChefPayRule, chefPayCentsFrac, normalizeChefPayRule, payableHeads } from "../lib/chef-pay"
+import { applyChefPayRule, chefPayCentsFrac, normalizeChefPayRule, payableHeads, prepFeeCentsOf } from "../lib/chef-pay"
 
 const STANDARD = { base_pay_cents: 13000, head_from: 10, per_head_cents: 1300 }
 
@@ -33,4 +33,14 @@ test("chef rule · no rule or a bad rule changes nothing", () => {
   assert.equal(normalizeChefPayRule({ adultsAsKids: -3 }), null)
   assert.equal(normalizeChefPayRule({ adultsAsKids: "half" }), null)
   assert.deepEqual(normalizeChefPayRule({ adultsAsKids: "12.7" }), { adultsAsKids: 12 })
+})
+
+test("prep fee · logistics prepped the food: $1 per adult + $0.50 per paid kid (owner 2026-12-05), under-5s free", () => {
+  const counts = { adults: 10, kids: 4, littles: 2 }
+  assert.equal(prepFeeCentsOf(counts), 1200)
+  // Two chefs on the order split it evenly, the way the chefs route does: Math.round(total / n).
+  assert.equal(Math.round(prepFeeCentsOf(counts) / 2), 600)
+  // An odd number of kids leaves a half dollar; adults-only parties cost what they did before.
+  assert.equal(prepFeeCentsOf({ adults: 0, kids: 3 }), 150)
+  assert.equal(prepFeeCentsOf({ adults: 10, kids: 0 }), 1000)
 })

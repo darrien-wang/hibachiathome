@@ -74,9 +74,15 @@ export const CHAIR_ONLY_CENTS = 200
 export const TABLE_ONLY_CENTS = 200
 /**
  * 食材加工费（老板 2026-10-13）：这单的料是后勤（张阿姨）备的，师傅就不用自己切菜备料，
- * 结算时从师傅这场里扣——每个成人 $1。小孩不扣。几位师傅同场按人平分。
+ * 结算时从师傅这场里扣——每个成人 $1。几位师傅同场按人平分。
+ * 2026-12-05 老板「以后也要扣0.5」：收费小孩（5-12 岁）每位扣 $0.50（KID_HEAD_FACTOR × $1），
+ * 5 岁以下的免费小孩照旧不扣（以前小孩都不扣）。已结的场存着当时的 prep_fee_cents，不跟着变。
  */
 export const PREP_FEE_PER_ADULT_CENTS = 100
+/** 一场的食材加工费合计（还没按师傅平分）。传发票上的人头，不是特殊人头规则改过的。 */
+export function prepFeeCentsOf(c: { adults: number; kids: number }): number {
+  return Math.round((Math.max(0, c.adults) + KID_HEAD_FACTOR * Math.max(0, c.kids)) * PREP_FEE_PER_ADULT_CENTS)
+}
 /**
  * 路费（2026-09-28 用户定）：基地 913 Ranlett Ave, La Puente 91744 到客户家
  * 的最短驾驶距离（发票 travelFee.distanceMiles 就是这么算的）。
