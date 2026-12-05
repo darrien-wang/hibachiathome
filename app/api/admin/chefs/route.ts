@@ -384,9 +384,9 @@ function shiftOf(a: Assignment, o: OrderLite, team: Assignment[], staffById: Map
   const heads = payableHeads(counts) / n
   const pay = a.pay_cents ?? (fixed != null ? fixed : s ? chefPayCentsFrac(rateOf(s), heads) : 0)
   const tables = a.tables_cents ?? (fixed != null ? 0 : Math.round(tableChairCents(tableHeads, setupPieces) / n))
-  // 食材加工费：后勤备的料，每个成人 $1、收费小孩 $0.50（老板 2026-12-05），免费小孩不扣；
-  // 按发票上的人数，不受特殊人头规则影响，同场平分。
-  const prepFee = a.prep_fee_cents ?? (fixed != null ? 0 : o.logi_prepped ? Math.round(prepFeeCentsOf(comp.counts) / n) : 0)
+  // 食材加工费：后勤备的料，每个成人 $1；2026-12-05 起的派对收费小孩再扣 $0.50（按派对日期，
+  // 老板 12-05「以后」），免费小孩不扣；按发票上的人数，不受特殊人头规则影响，同场平分。
+  const prepFee = a.prep_fee_cents ?? (fixed != null ? 0 : o.logi_prepped ? Math.round(prepFeeCentsOf(comp.counts, eventYmd(o.event_start)) / n) : 0)
   // 发票里程和按地址实量，取大的（老板 2026-10-23）：发票量少了师傅就吃亏——
   // John 10/23 Desert Hot Springs 发票 94 mi、实际约 101 mi。以前只在发票没量或
   // 不到 50 mi 时才实量（2026-10-04，Niko/Nasim West Hills 53.7 mi）。客户那头免不免

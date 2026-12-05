@@ -75,13 +75,20 @@ export const TABLE_ONLY_CENTS = 200
 /**
  * 食材加工费（老板 2026-10-13）：这单的料是后勤（张阿姨）备的，师傅就不用自己切菜备料，
  * 结算时从师傅这场里扣——每个成人 $1。几位师傅同场按人平分。
- * 2026-12-05 老板「以后也要扣0.5」：收费小孩（5-12 岁）每位扣 $0.50（KID_HEAD_FACTOR × $1），
- * 5 岁以下的免费小孩照旧不扣（以前小孩都不扣）。已结的场存着当时的 prep_fee_cents，不跟着变。
+ * 2026-12-05 老板「以后也要扣0.5」：PREP_FEE_KIDS_FROM 起的派对，收费小孩（5-12 岁）每位也扣
+ * $0.50（KID_HEAD_FACTOR × $1）；之前的派对照旧只扣大人，哪天结都一样。5 岁以下的免费小孩不扣。
+ * 已结的场存着当时的 prep_fee_cents，不跟着变。
  */
 export const PREP_FEE_PER_ADULT_CENTS = 100
-/** 一场的食材加工费合计（还没按师傅平分）。传发票上的人头，不是特殊人头规则改过的。 */
-export function prepFeeCentsOf(c: { adults: number; kids: number }): number {
-  return Math.round((Math.max(0, c.adults) + KID_HEAD_FACTOR * Math.max(0, c.kids)) * PREP_FEE_PER_ADULT_CENTS)
+/** 收费小孩也扣加工费的第一个派对日期（太平洋时间 YYYY-MM-DD，老板 2026-12-05「以后也要扣0.5」）。 */
+export const PREP_FEE_KIDS_FROM = "2026-12-05"
+/**
+ * 一场的食材加工费合计（还没按师傅平分）。counts 传发票上的人头，不是特殊人头规则改过的；
+ * partyYmd 是派对日期（太平洋时间 YYYY-MM-DD），早于 PREP_FEE_KIDS_FROM 或没有日期的小孩不扣。
+ */
+export function prepFeeCentsOf(c: { adults: number; kids: number }, partyYmd: string): number {
+  const kids = partyYmd >= PREP_FEE_KIDS_FROM ? Math.max(0, c.kids) : 0
+  return Math.round((Math.max(0, c.adults) + KID_HEAD_FACTOR * kids) * PREP_FEE_PER_ADULT_CENTS)
 }
 /**
  * 路费（2026-09-28 用户定）：基地 913 Ranlett Ave, La Puente 91744 到客户家

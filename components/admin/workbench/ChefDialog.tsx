@@ -1066,7 +1066,7 @@ export function ChefDialog({
                           · 路费 {s.travelCents ? money(s.travelCents) : s.miles == null ? "?" : "$0"}
                         </span>
                         {s.prepFeeCents ? (
-                          <span title="这单的料是后勤备的，扣食材加工费：每个成人 $1、收费小孩 $0.5（12/5 起；之前结的场小孩没扣）" style={{ color: "var(--color-accent-700)" }}>
+                          <span title="这单的料是后勤备的，扣食材加工费：每个成人 $1；12/5 起的派对，收费小孩每位再扣 $0.5" style={{ color: "var(--color-accent-700)" }}>
                             · 食材加工 −{money(s.prepFeeCents)}
                           </span>
                         ) : null}

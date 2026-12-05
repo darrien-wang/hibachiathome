@@ -35,12 +35,17 @@ test("chef rule · no rule or a bad rule changes nothing", () => {
   assert.deepEqual(normalizeChefPayRule({ adultsAsKids: "12.7" }), { adultsAsKids: 12 })
 })
 
-test("prep fee · logistics prepped the food: $1 per adult + $0.50 per paid kid (owner 2026-12-05), under-5s free", () => {
+test("prep fee · logistics prepped the food: $1 per adult; parties from 2026-12-05 add $0.50 per paid kid, under-5s free", () => {
   const counts = { adults: 10, kids: 4, littles: 2 }
-  assert.equal(prepFeeCentsOf(counts), 1200)
+  // A 12-04 party stays adults-only, whenever it is settled (owner: 「以后」).
+  assert.equal(prepFeeCentsOf(counts, "2026-12-04"), 1000)
+  // From the 12-05 party date the paid kids count half: 10 + 4 x 0.5 = $12.00.
+  assert.equal(prepFeeCentsOf(counts, "2026-12-05"), 1200)
   // Two chefs on the order split it evenly, the way the chefs route does: Math.round(total / n).
-  assert.equal(Math.round(prepFeeCentsOf(counts) / 2), 600)
+  assert.equal(Math.round(prepFeeCentsOf(counts, "2026-12-05") / 2), 600)
   // An odd number of kids leaves a half dollar; adults-only parties cost what they did before.
-  assert.equal(prepFeeCentsOf({ adults: 0, kids: 3 }), 150)
-  assert.equal(prepFeeCentsOf({ adults: 10, kids: 0 }), 1000)
+  assert.equal(prepFeeCentsOf({ adults: 0, kids: 3 }, "2026-12-20"), 150)
+  assert.equal(prepFeeCentsOf({ adults: 10, kids: 0 }, "2026-12-20"), 1000)
+  // No party date on the order: the old rule.
+  assert.equal(prepFeeCentsOf(counts, ""), 1000)
 })
