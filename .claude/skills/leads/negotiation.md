@@ -87,7 +87,7 @@
 |---|---|---|
 | 先问再让 | 报数前先弄清预算、还在比谁、谁拍板 | `What's the number you're working with?` |
 | 不接第一次报价 | 客人报数，停一拍先问一句 | — |
-| 大惊失色 | 一句成本感叹 | `$45 a head would be under what it costs us to run two chefs.` |
+| 大惊失色 | 一句成本感叹 | `$45 a head would be under what it costs us to run a party this size.` |
 | 不情愿的卖家 | 用真实存在的理由（排班、周六档） | `Let me see if I can make Saturday work.` |
 | 更高权威 | "要和厨师团队核一下"，不编具体的假人 | `Let me run 35 by the chef team and come back tonight.` |
 | 反制对方的更高权威 | 钉住决策权 + 问时间表 | `If it were just you, is this a go?` |
@@ -96,7 +96,7 @@
 | 让步递减 | 三步越来越小、数字不整：$59.90 → $55.90 → $53.90 → $52.99 | — |
 | 收回条件 | 被反复加码时收回上一个让步 | `That rate was tied to the 60-count; at 45 it goes back to standard.` |
 | 欣然接受 | 最后留一个看得见的小赢（送前菜、`I'll take care of it`） | — |
-| 黑脸 | 黑脸只能是后厨、成本、排班这类抽象的东西 | `I'd love to, but the kitchen won't let me go below $52.99 for two chefs.` |
+| 黑脸 | 黑脸只能是后厨、成本、排班这类抽象的东西 | `I'd love to, but the kitchen won't let me go below $52.99 for a party this size.` |
 
 **识别客人的招**：说不出包含项的"别家 $45" → `Could you send me their quote? I'll match what's apples to apples.`；"咱们 $50 怎么样" → 不接，换条件；"要问老公/老板" → 钉住决策权；"今天定不了就找别家" → 平静报期限，不加价不降价。
 

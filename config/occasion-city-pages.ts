@@ -119,7 +119,7 @@ export const OCCASION_CITY_COMBOS: OccasionCityCombo[] = [
     city: "los-angeles",
     localIntro: [
       "An LA wedding weekend scatters people across the city — the welcome party is how you gather them before the aisle. A hibachi chef in a Los Feliz backyard or at the Airbnb in Venice gives out-of-town guests their first real LA night without a single reservation.",
-      "Rehearsal dinners here run 25–50 people across two grills; the couple sits front row and, for once that weekend, actually eats.",
+      "Rehearsal dinners here run 25–50 people; the couple sits front row and, for once that weekend, actually eats.",
     ],
   },
   {
@@ -127,7 +127,7 @@ export const OCCASION_CITY_COMBOS: OccasionCityCombo[] = [
     city: "san-diego",
     localIntro: [
       "San Diego weddings pull everyone to the coast, and the smartest couples put the rehearsal dinner on a Mission Bay patio or a Carlsbad backyard instead of another restaurant back room. The marine layer burns off, the grill lights up, and the wedding weekend starts a day early.",
-      "For micro-weddings up to about 100, we run one chef and grill per 30 guests — ceremony to dinner without changing venues.",
+      "For micro-weddings up to about 100, we plan the staffing around your final menu — ceremony to dinner without changing venues.",
     ],
   },
   {

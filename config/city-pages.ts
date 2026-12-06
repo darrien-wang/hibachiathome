@@ -795,7 +795,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you handle 30 guests?",
         answer:
-          "Yes \u2014 Conejo Valley yards are among the few that comfortably hold that many, and it is a regular booking for us here. Larger parties may use a second chef or a longer service window; give us the count when you book.",
+          "Yes \u2014 Conejo Valley yards are among the few that comfortably hold that many, and it is a regular booking for us here. Give us the count when you book and we will plan the staffing around your final menu.",
       },
       {
         question: "What does hibachi at home cost in Thousand Oaks?",
@@ -1055,7 +1055,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you handle a large family party of 25 or 30 people?",
         answer:
-          "Yes, and Arcadia is one of the best cities for it — the lots are big enough. Larger parties may use a second chef or a longer service window; tell us your guest count when you book and we will scope it properly.",
+          "Yes, and Arcadia is one of the best cities for it — the lots are big enough. Tell us your guest count when you book and we will plan the staffing around your final menu.",
       },
       {
         question: "Do you cook for Lunar New Year and other holiday gatherings?",
@@ -1150,7 +1150,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you cook for a big extended-family party?",
         answer:
-          "Yes. We add a second chef past 30 guests — give us the number when you book and we will scope it. Kids 5-12 are $29.90 and kids under 5 eat free, which matters at a family party.",
+          "Yes. Give us the number when you book and we will plan the staffing around your final menu. Kids 5-12 are $29.90 and kids under 5 eat free, which matters at a family party.",
       },
       {
         question: "Our backyard is small and paved. Is that a problem?",
@@ -1577,7 +1577,7 @@ export const cityPages: CityPage[] = [
       {
         title: "Neighborhood & Block Parties",
         description:
-          "Larger groups where one chef and a long table beat six people each bringing a dish.",
+          "Larger groups where a hibachi chef and a long table beat six people each bringing a dish.",
       },
     ],
     venues: [
@@ -1610,7 +1610,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you handle 30 guests?",
         answer:
-          "Yes — West Valley yards are among the few in LA that comfortably hold that many, and it is a regular booking for us here. Larger parties may use a second chef or a longer service window; give us the count when you book.",
+          "Yes — West Valley yards are among the few in LA that comfortably hold that many, and it is a regular booking for us here. Give us the count when you book and we will plan the staffing around your final menu.",
       },
       {
         question: "Do you serve Calabasas, Encino, and Tarzana?",
@@ -1797,7 +1797,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Do you do corporate events in Irvine?",
         answer:
-          "Yes — team dinners, launch celebrations, and client events. For groups over 20 we can bring multiple chefs and stations. Ask about our Custom Plan for corporate logistics.",
+          "Yes — team dinners, launch celebrations, and client events. We staff every event around its final menu. Ask about our Custom Plan for corporate logistics.",
       },
       {
         question: "What does hibachi at home cost in Irvine?",
@@ -1887,7 +1887,7 @@ export const cityPages: CityPage[] = [
       {
         question: "How many guests can you handle at one event?",
         answer:
-          "Any size. One chef comfortably serves up to 30 guests; for larger reunions we bring additional chefs and grills. You still make just one reservation.",
+          "Any size. We staff every party around its final menu, and you still make just one reservation.",
       },
       {
         question: "What does hibachi at home cost in Anaheim?",
@@ -2297,7 +2297,7 @@ export const cityPages: CityPage[] = [
       {
         title: "Milestone Birthdays & Quinceañera Weekends",
         description:
-          "Big family celebrations are our specialty — multiple chefs and grills for larger guest lists, one simple reservation.",
+          "Big family celebrations are our specialty — staffing planned around your menu, one simple reservation.",
       },
       {
         title: "Ranch & Estate Events",
@@ -2345,7 +2345,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you handle 40+ guests for a big family party?",
         answer:
-          "Yes — we scale with additional chefs and grills. One reservation, one flat per-person rate, and the party runs in simultaneous cooking stations.",
+          "Yes — we staff every party around its final menu. One reservation and one flat per-person rate.",
       },
       {
         question: "What does hibachi at home cost in Riverside?",
@@ -2527,7 +2527,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you handle a 30–50 person block party?",
         answer:
-          "Yes — we bring additional chefs and grills for large groups and run simultaneous stations so everyone eats hot food together. One reservation covers it.",
+          "Yes — we plan the staffing around your final menu so everyone eats hot food together. One reservation covers it.",
       },
       {
         question: "Do you serve Castaic and Sand Canyon?",
@@ -2748,7 +2748,7 @@ export const cityPages: CityPage[] = [
       {
         title: "Big Family Feasts",
         description:
-          "Multigenerational gatherings where 25 guests is a normal Tuesday — we scale chefs and grills to match, one reservation.",
+          "Multigenerational gatherings where 25 guests is a normal Tuesday — one reservation covers the whole family.",
       },
       {
         title: "Hillside Backyard Birthdays",
@@ -2791,7 +2791,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you handle a 30+ person family gathering?",
         answer:
-          "Yes — larger parties get multiple chefs and grills running simultaneous stations so every table eats hot food together. One reservation, one flat per-person rate.",
+          "Yes — we staff every party around its final menu so every table eats hot food together. One reservation, one flat per-person rate.",
       },
       {
         question: "Our backyard is on a hillside slope — is that workable?",
@@ -2885,7 +2885,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you do a large party of 40+ in my backyard?",
         answer:
-          "Yes — that's what IE backyards are for. We bring additional chefs and grills, run simultaneous stations, and you still make just one reservation.",
+          "Yes — that's what IE backyards are for. We plan the staffing around your final menu, and you still make just one reservation.",
       },
       {
         question: "Do you serve Eastvale and Norco?",
@@ -3553,7 +3553,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you do a wedding welcome dinner or rehearsal night?",
         answer:
-          "Yes, and it is one of the best uses of the format: a show instead of a seated service, everyone at one long table, and no venue minimum. One chef cooks for up to 30 guests; larger groups get a second chef and a second grill so the whole party eats at the same time.",
+          "Yes, and it is one of the best uses of the format: a show instead of a seated service, everyone at one long table, and no venue minimum. We plan the staffing around your final menu so the whole party eats at the same time.",
       },
       {
         question: "What does hibachi at home cost in Santa Barbara?",
@@ -3743,7 +3743,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you handle 30 or more guests?",
         answer:
-          "Yes. One chef serves up to 30 guests; past that we send a second chef and grill so everyone eats together. Give us the count when you book and the quote reflects it.",
+          "Yes. We staff every party around its final menu so everyone eats together. Give us the count when you book and the quote reflects it.",
       },
       {
         question: "What does hibachi at home cost in San Pedro?",
@@ -3833,7 +3833,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you do a party of 20 to 30?",
         answer:
-          "Yes. One chef serves up to 30 guests, and a second chef and grill come for larger groups so everyone eats at once. Lakewood yards hold that many easily.",
+          "Yes. We staff every party around its final menu so everyone eats at once. Lakewood yards hold that many easily.",
       },
       {
         question: "What does hibachi at home cost in Lakewood?",
@@ -3923,7 +3923,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you handle 30 guests?",
         answer:
-          "Yes. One chef serves up to 30 guests; larger parties get a second chef and grill so everyone eats together. Give us the count and the quote reflects it.",
+          "Yes. We staff every party around its final menu so everyone eats together. Give us the count and the quote reflects it.",
       },
       {
         question: "What does hibachi at home cost in Cerritos?",
@@ -4103,7 +4103,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you serve 30 to 40 guests?",
         answer:
-          "Yes. One chef serves up to 30 guests; larger parties get a second chef and grill so everyone eats together. Encino lots hold that many easily, and we can bring tables and chairs.",
+          "Yes. We staff every party around its final menu so everyone eats together. Encino lots hold that many easily, and we can bring tables and chairs.",
       },
       {
         question: "What does hibachi at home cost in Encino?",
@@ -4145,7 +4145,7 @@ export const cityPages: CityPage[] = [
       {
         title: "Family Reunions",
         description:
-          "Horse-property lots hold forty. Two chefs, two grills, and everyone eats at the same time instead of in shifts from a buffet.",
+          "Horse-property lots hold forty, and everyone eats hot off the grill instead of in shifts from a buffet.",
       },
       {
         title: "Summer Birthdays After Sundown",
@@ -4193,7 +4193,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you handle 40 guests?",
         answer:
-          "Yes. One chef serves up to 30 guests; past that we send a second chef and grill so everyone eats together. Give us the count and the quote reflects it.",
+          "Yes. We staff every party around its final menu so everyone eats together. Give us the count and the quote reflects it.",
       },
       {
         question: "What does hibachi at home cost in Chatsworth?",
@@ -4283,7 +4283,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you do a party of 25?",
         answer:
-          "Yes. One chef serves up to 30 guests, and a second chef and grill come for larger groups so everyone eats at once. We can bring tables and chairs if the yard needs them.",
+          "Yes. We staff every party around its final menu so everyone eats at once. We can bring tables and chairs if the yard needs them.",
       },
       {
         question: "What does hibachi at home cost in North Hollywood?",
@@ -4373,7 +4373,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you handle 30 or 40 guests?",
         answer:
-          "Yes. One chef serves up to 30 guests; larger parties get a second chef and grill so everyone eats together. Give us the count and the quote reflects it.",
+          "Yes. We staff every party around its final menu so everyone eats together. Give us the count and the quote reflects it.",
       },
       {
         question: "What does hibachi at home cost in Buena Park?",
@@ -4425,7 +4425,7 @@ export const cityPages: CityPage[] = [
       {
         title: "Family Reunions",
         description:
-          "Big hillside lots hold forty. Two chefs and two grills mean everyone eats at the same time instead of in shifts.",
+          "Big hillside lots hold forty, and everyone eats hot off the grill instead of in shifts.",
       },
     ],
     venues: [
@@ -4463,7 +4463,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you serve 35 guests?",
         answer:
-          "Yes. One chef serves up to 30 guests; larger parties get a second chef and grill so everyone eats together. Give us the count when you book and the quote reflects it.",
+          "Yes. We staff every party around its final menu so everyone eats together. Give us the count when you book and the quote reflects it.",
       },
       {
         question: "What does hibachi at home cost in Fullerton?",
@@ -4505,7 +4505,7 @@ export const cityPages: CityPage[] = [
       {
         title: "Family Reunions on Acreage",
         description:
-          "Bonsall and Buena Creek properties hold forty. Two chefs, two grills, and everyone eats at once instead of in shifts from a buffet.",
+          "Bonsall and Buena Creek properties hold forty, and everyone eats hot off the grill instead of in shifts from a buffet.",
       },
       {
         title: "Reunion Weekends at a Vacation Rental",
@@ -4600,7 +4600,7 @@ export const cityPages: CityPage[] = [
       {
         title: "Family Reunions on Horse Property",
         description:
-          "Bridle Path lots hold forty. Two chefs, two grills, and everyone eats at the same time.",
+          "Bridle Path lots hold forty, and everyone eats hot off the grill.",
       },
       {
         title: "Wood Ranch Milestone Birthdays",
@@ -4643,7 +4643,7 @@ export const cityPages: CityPage[] = [
       {
         question: "Can you handle 40 guests?",
         answer:
-          "Yes. One chef serves up to 30 guests; past that we send a second chef and grill so everyone eats together. Give us the count and the quote reflects it.",
+          "Yes. We staff every party around its final menu so everyone eats together. Give us the count and the quote reflects it.",
       },
       {
         question: "What does hibachi at home cost in Simi Valley?",

@@ -12,7 +12,6 @@ import GeoCityName from "@/components/city/geo-city-name"
 import { greetsWithVisitorCity } from "@/config/geo-locations"
 import { JsonLd, BUSINESS_ID } from "@/components/structured-data"
 import { phone } from "@/config/site"
-import { GUESTS_PER_CHEF } from "@/config/pricing-rules"
 
 const BASE_URL = "https://www.realhibachi.com"
 const PHONE_RAW = phone.sms.e164
@@ -69,7 +68,7 @@ const eventTypes = [
   {
     title: "Big group? That's the point.",
     description:
-      `One chef serves up to ${GUESTS_PER_CHEF} guests with the full show; larger events get a second chef and grill so every table has a front row. Tell us the headcount and we bring the right crew.`,
+      "Bigger events get the full show too. We plan the chef staffing around your final menu, so tell us the headcount and we'll handle the rest.",
   },
   {
     title: "Corporate & team events",
@@ -109,7 +108,7 @@ export default async function CateringCityPage({ params }: { params: Promise<{ c
     {
       question: "How many guests can you cater?",
       answer:
-        "One chef comfortably serves up to 30 guests. Bigger event? We bring additional chefs and grills so the show reaches every table — 50, 80, 100+ guests are all doable with notice. Tell us your headcount in the quote and we'll staff it right.",
+        "50, 80, 100+ guests are all doable with notice. We plan the chef staffing around your final menu, so tell us your headcount in the quote and we'll take it from there.",
     },
     {
       question: "Do you cater at venues, offices, or rentals — or just homes?",

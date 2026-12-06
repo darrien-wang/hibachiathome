@@ -88,7 +88,7 @@ const faqs = [
   {
     question: "How many chefs does my party need?",
     answer:
-      "One chef and one grill comfortably serve up to 30 guests. Larger parties get additional chefs and grills — one crew per 30 guests — under a single booking, so a 60-person event runs as smoothly as a dinner for 10.",
+      "It depends on your final menu. We plan the chef staffing once your menu is set, and it is always a single booking, so a 60-person event runs as smoothly as a dinner for 10.",
   },
   {
     question: "What does the chef need from me?",

@@ -19,7 +19,6 @@
 import {
   EXTRA_PROTEIN_PRICE,
   FREE_CHANGE_HOURS,
-  GUESTS_PER_CHEF,
   GUEST_TIERS,
   INCLUDED_PROTEINS_PER_PERSON,
   LOCK_DEPOSIT,
@@ -110,7 +109,7 @@ export function getAiFacts(now = new Date()): { summary: string; sections: FactS
     "A private hibachi (teppanyaki) chef cooks live at the customer's home, backyard or venue, with the full show: onion volcano, egg tricks, food tossed to guests.",
     `Per guest: ${INCLUDED_PROTEINS_PER_PERSON} proteins (chicken, steak, shrimp, salmon or tofu), garlic butter fried rice, seasonal vegetables, and house salad.`,
     "The chef brings the grill, propane, ingredients, and sauces, sets up, cooks, and cleans the cooking area afterward.",
-    `One chef per ${GUESTS_PER_CHEF} guests; larger parties get more chefs.`,
+    "Chef staffing is planned around the party's final menu.",
     "The customer provides tables, chairs and plates, or adds them (see add-ons).",
   ]
 

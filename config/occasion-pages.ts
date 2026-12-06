@@ -254,7 +254,7 @@ export const occasionPages: OccasionPage[] = [
       {
         question: "How many people can you serve?",
         answer:
-          "One chef comfortably serves up to 30 guests; for bigger reunions we bring a second chef and grill so both ends of the party get the full show. Tell us your headcount in the quote and we'll set it up right.",
+          "Bigger reunions are welcome. We staff every party around its final menu, so tell us your headcount in the quote and we'll set it up right.",
       },
       PRICE_FAQ,
     ],
@@ -719,7 +719,7 @@ export const EXTRA_OCCASIONS: OccasionPage[] = [
       {
         question: "Can you handle a big quinceañera guest list?",
         answer:
-          "Yes — one chef serves up to 30 guests with the full show, and larger celebrations get additional chefs and grills so every table has a front row. Tell us your headcount in the quote and we'll staff it right.",
+          "Yes — larger celebrations get the full show too. We staff every party around its final menu, so tell us your headcount in the quote and we'll plan it.",
       },
       SPACE_FAQ,
       PRICE_FAQ,
@@ -819,7 +819,7 @@ export const EXTRA_OCCASIONS: OccasionPage[] = [
       {
         title: "Nobody clocks out to drive anywhere",
         description:
-          "The chef comes to your site, so a team lunch fits inside a lunch break. Tell us how long the crew has and we'll plan the cook around it — larger teams get more chefs or staggered seatings.",
+          "The chef comes to your site, so a team lunch fits inside a lunch break. Tell us how long the crew has and we'll plan the cook around it, with staggered seatings for larger teams if needed.",
       },
       {
         title: "The boss gets called up",
@@ -870,7 +870,7 @@ export const EXTRA_OCCASIONS: OccasionPage[] = [
       {
         question: "How does it fit into a lunch break?",
         answer:
-          "Your chef arrives about 10 minutes before the start time and is cooking moments later. Tell us how many people and how long they have, and we'll plan around it: more chefs for larger crews, or staggered seatings so the floor is never empty. You make one booking; we work out the chef count.",
+          "Your chef arrives about 10 minutes before the start time and is cooking moments later. Tell us how many people and how long they have, and we'll plan around it, with staggered seatings so the floor is never empty. You make one booking; we plan the staffing around your final menu.",
       },
       {
         question: "How do payment and paperwork work for a company?",
@@ -899,7 +899,7 @@ export const EXTRA_OCCASIONS: OccasionPage[] = [
       "Hibachi catering for rehearsal dinners, welcome parties, and intimate backyard weddings across Southern California. Private chef, live fire show, from $59.90/person — the wedding meal nobody forgets.",
     intro: [
       "The wedding weekend has one meal where you're allowed to have actual fun: the rehearsal dinner. Two families meeting for the first time need something to react to together — and a chef sending a flame over the grill beats forced toasts every time.",
-      "We cater the wedding-weekend moments where hibachi shines: rehearsal dinners, welcome parties for out-of-town guests, backyard micro-weddings, and day-after brunches. One chef and grill per 30 guests, so a 60-person dinner runs as smoothly as a table for 12.",
+      "We cater the wedding-weekend moments where hibachi shines: rehearsal dinners, welcome parties for out-of-town guests, backyard micro-weddings, and day-after brunches. Staffing is planned around your final menu, so a 60-person dinner runs as smoothly as a table for 12.",
     ],
     moments: [
       {
@@ -951,12 +951,12 @@ export const EXTRA_OCCASIONS: OccasionPage[] = [
       {
         question: "Can you cater our actual wedding reception?",
         answer:
-          "For intimate weddings — backyard ceremonies, micro-weddings, elopement dinners up to about 100 guests — absolutely: we run one chef and grill per 30 guests under a single booking. For a formal plated reception for 150+, we'll be honest: that's banquet territory, and where we shine instead is the rehearsal dinner, welcome party, or after-party of that same weekend.",
+          "For intimate weddings — backyard ceremonies, micro-weddings, elopement dinners up to about 100 guests — absolutely, under a single booking, with staffing planned around your final menu. For a formal plated reception for 150+, we'll be honest: that's banquet territory, and where we shine instead is the rehearsal dinner, welcome party, or after-party of that same weekend.",
       },
       {
         question: "How does a hibachi rehearsal dinner work?",
         answer:
-          "Pick the house — a family backyard, your rental, the Airbnb where the wedding party is staying. The chef arrives about 10 minutes early, cooks course by course with the full show, and cleans up while your families keep talking. Most rehearsal dinners run 25–50 guests across two grills, and we can hold the date for you.",
+          "Pick the house — a family backyard, your rental, the Airbnb where the wedding party is staying. The chef arrives about 10 minutes early, cooks course by course with the full show, and cleans up while your families keep talking. Most rehearsal dinners run 25–50 guests, and we can hold the date for you.",
       },
       SPACE_FAQ,
       PRICE_FAQ,

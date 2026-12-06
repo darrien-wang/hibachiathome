@@ -231,7 +231,7 @@ export default function Home() {
               kicker="30+ guests or special requests"
               title="Custom"
               price="Talk with us"
-              lines={["Multi-chef planning, timeline and rental coordination"]}
+              lines={["Staffing, timeline and rental coordination"]}
               cta="Request custom plan"
               href="/contact?reason=Custom%20Pricing%20Request"
             />
