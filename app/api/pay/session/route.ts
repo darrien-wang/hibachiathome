@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit"
 import { getStripeServerClient } from "@/lib/stripe-server"
+import { BALANCE_SUCCESS_URL } from "@/lib/balance-receipt"
 import { getSupabaseAdmin } from "@/lib/supabase-admin"
 import { splitCardPayment, checkoutDescription, dollars } from "@/lib/pay-link-math"
 import { loadPayContext } from "@/lib/pay-balance"
@@ -95,7 +96,7 @@ export async function POST(request: NextRequest) {
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
         payment_method_types: ["card"],
-        success_url: "https://www.realhibachi.com/balance/success",
+        success_url: BALANCE_SUCCESS_URL,
         cancel_url: "https://www.realhibachi.com/pay",
         line_items: [
           {
@@ -158,7 +159,7 @@ export async function POST(request: NextRequest) {
       mode: "payment",
       // Card only - no Link. See app/api/deposit/start/route.ts for why.
       payment_method_types: ["card"],
-      success_url: "https://www.realhibachi.com/balance/success",
+      success_url: BALANCE_SUCCESS_URL,
       cancel_url: "https://www.realhibachi.com/pay?o=" + orderId,
       line_items: [
         {

@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { resolveAdminActor } from "@/lib/admin-auth"
 import { getStripeServerClient } from "@/lib/stripe-server"
+import { BALANCE_SUCCESS_URL } from "@/lib/balance-receipt"
 import { createServerSupabaseClient } from "@/lib/supabase"
 
 export const dynamic = "force-dynamic"
@@ -145,7 +146,7 @@ export async function POST(request: NextRequest) {
       payment_method_types: ["card"],
       // A balance payment is not a deposit: the deposit success page fires
       // deposit tracking and speaks deposit language.
-      success_url: "https://www.realhibachi.com/balance/success",
+      success_url: BALANCE_SUCCESS_URL,
       cancel_url: "https://www.realhibachi.com/deposit/cancel",
       line_items: [
         {
