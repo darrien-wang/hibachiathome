@@ -2546,6 +2546,19 @@ def main() -> int:
     check("  a clean order is texted as before", bool(r.texted) and r.has("✓ 缺项：无"), r)
     body = (r.texted or {}).get("body", "")
     check("  the text links the invoice and quotes no amount", "/d/selfcheck" in body and "$" not in body and "balance" not in body.lower(), r)
+    check("  the day before it asks for what the order does not bring, cups included (owner 2026-12-05, Theresa)",
+          body.startswith("See you tomorrow at ") and ". Please have your own tables, chairs, plates, utensils and cups ready. If you'd like us "
+          "to bring the tables and chairs or the plates and utensils, please reply here. Gratuity isn't included" in body, body)
+    setup = lambda *x: invoice(adults=12, proteins=prot(chicken=(12, 0), steak=(12, 0)), promos=[PARTY[10]], date=tomorrow,  # noqa: E731
+                               extras=[{"id": i, "qty": 12} for i in x])
+    check("  an order that brings tables, chairs, plates and utensils asks for nothing (「如果他们没定的话」)",
+          desk.remind_setup_line(setup("tables_chairs", "utensils")) == "", desk.remind_setup_line(setup("tables_chairs", "utensils")))
+    check("  one with the tables and chairs asks for plates, utensils and cups",
+          desk.remind_setup_line(setup("tables_chairs")) == " Please have your own plates, utensils and cups ready."
+          " If you'd like us to bring the plates and utensils, please reply here.", desk.remind_setup_line(setup("tables_chairs")))
+    check("  one with chairs only asks for the tables",
+          desk.remind_setup_line(setup("folding_chairs", "utensils")) == " Please have your own tables and cups ready."
+          " If you'd like us to bring the tables, please reply here.", desk.remind_setup_line(setup("folding_chairs", "utensils")))
     clean = {"ok": True, "blocking": [], "warnings": []}
     r = Run(party, op="remind", lint=clean, review=(False, "这单还没审查过"))
     check("  审查者: an order nobody reviewed is not texted, and says to review first",

@@ -2951,6 +2951,40 @@ def summary_free_ids(data: dict) -> set[str]:
     return free
 
 
+def host_sets_out(data: dict) -> list[str]:
+    """The setup the host has to have ready because the order does not bring it: "tables and chairs" (or just
+    "tables" / "chairs" when the order has the other), "plates and utensils". Counted the way the load list counts
+    them (lib/prep-bom.ts setupCountsOf). Cups are never ours, so they are not on it. The party-day summary's
+    "Please have ready" and the day-before text both read it."""
+    extras = [e for e in data.get("partyExtras") or [] if isinstance(e, dict)]
+    pieces = lambda i: sum(float(e.get("qty") or 0) for e in extras if e.get("id") == i)  # noqa: E731
+    tc, ut = _setup_units(data, "tables_chairs"), _setup_units(data, "utensils")
+    has_tables, has_chairs = bool(tc or pieces("folding_tables")), bool(tc or pieces("folding_chairs"))
+    out = []
+    if not (has_tables or has_chairs):
+        out.append("tables and chairs")
+    elif not has_tables:
+        out.append("tables")
+    elif not has_chairs:
+        out.append("chairs")
+    if not ut:
+        out.append("plates and utensils")
+    return out
+
+
+def remind_setup_line(data: dict) -> str:
+    """The day-before text's ask (owner 2026-12-05 「加吧 如果他们没定的话」): Theresa (RH-20261104-1970) learned at
+    3 PM on the day that the plates were hers to bring - the quote's last line a month before and that morning's
+    plan were the only places it was said. So the day before says what the host sets out, cups included, and that
+    we can still bring the rest. "" when the order brings the tables, chairs, plates and utensils."""
+    need = host_sets_out(data)
+    if not need:
+        return ""
+    atoms = [x for n in need for x in n.split(" and ")]
+    return (f" Please have your own {_and(atoms + ['cups'])} ready."
+            f" If you'd like us to bring the {' or the '.join(need)}, please reply here.")
+
+
 def day_summary(data: dict, *, start: str, due: float, gratuity_rate=None, chefs: int = 1, grills: int = 1, created_at=None) -> dict:
     """The party-day text for one order, and what desk says about it: {"text", "warn": [...], "hold": [...]} (warn and
     hold in Chinese, for the desk; a hold keeps it from being sent). start = the party's wall clock 'HH:MM'; due = the
@@ -3066,16 +3100,7 @@ def day_summary(data: dict, *, start: str, due: float, gratuity_rate=None, chefs
         said = f"{_count(it['qty'])} {name}" if unit == "each" else f"{name} ({custom_qty_text(it['qty'], it.get('unit') or '')})"
         brought.append(said + ("" if float(it.get("price") or 0) > 0 else " on us"))
 
-    host = []
-    has_tables, has_chairs = bool(tc or tables), bool(tc or chairs)
-    if not (has_tables or has_chairs):
-        host.append("your own tables and chairs")
-    elif not has_tables:
-        host.append("your own tables")
-    elif not has_chairs:
-        host.append("your own chairs")
-    if not ut:
-        host.append("plates and utensils")
+    host = [x if x == "plates and utensils" else "your own " + x for x in host_sets_out(data)]
 
     # The text always says about 30 minutes before the start (owner 2026-11-20: 「提前半小时吧，不要太早，万一迟到了
     # 就不好了」): the record promises the later time, so a chef who is there an hour early to set tables is early,
@@ -4330,7 +4355,10 @@ def cmd_order(a):
         # Owner 2026-11-19 (D-1119-05): say plainly that the total has no gratuity in it - unless
         # the customer already picked one on the bill (then the invoice total carries it).
         tip_line = "" if prefill.get("selectedGratuityRate") else " Gratuity isn't included in your total; 20% is customary, and all of it goes to your chef."
-        remind_text = lambda link: f"See you {when} at {at}.{tip_line} Your invoice shows {shows}. You can pick how you're paying at the top: {link} A PDF copy is in your email too."
+        # Owner 2026-12-05: the day before says what the host sets out (not on the morning-of text: the party-day
+        # summary says it then, and an add on the day is the owner's call).
+        setup_line = remind_setup_line(prefill) if days == 1 else ""
+        remind_text = lambda link: f"See you {when} at {at}.{setup_line}{tip_line} Your invoice shows {shows}. You can pick how you're paying at the top: {link} A PDF copy is in your email too."
         body = remind_text("<invoice link>")
         # The day-before text goes out only on an order that carries what the
         # customer is owed (D-1017-02) - the same check that holds the prep sheet.

@@ -145,7 +145,9 @@
 - **长什么样**：发 `/rentals` 实拍（已订的客人带 `?lead_id=`，在页面上选了直接进订单）。椅子是铝框 + 黑色塑料靠背；桌子是 6 英尺折叠桌；按 4 人一桌带，桌子两头也能坐人，实际按场地摆得紧凑些（老板 11-14）；派对页上的摆桌图只是示意，客人以为图上几张就带几张时，照老板 11-14 的说法答：`The layout on the party page is just an illustration to help you picture the party, not the exact setup. The real arrangement depends on your space, so your chef sets it up on site.`；没有白椅子（户外难保持干净）；白桌布是弹力布贴合桌套、带褶裙，不是塑料。
 - **材质**（客人问"塑料还是布""是不是一次性"）：黑白桌布都是布的，用完我们带走；盘子餐具是好一点的硬塑料一次性款（银边白盘、金色刀叉），用完不用洗、不用还。`The tablecloths are fabric, and the plates and utensils are the nicer hard-plastic kind. They're disposable, so there's nothing to wash.`（10-23 按库存——盘具全是消耗品、桌布是周转品——和实拍照片 hard-plastic-plates 写的，等老板确认。）
 - **主题盘具**（黑金边、蓝白瓷、红黑）：派对在 7 天以外直接答可以（D-1007-07）；7 天以内先问老板。不对客说"要去网上订"。
-- **问桌椅**：照价答。桌椅不当让价（D-1119-01，老板 11-19「不再拿送桌椅当让价，最多送餐具」），客人压价最多送餐具，见 SKILL §5.6；以前答应过的桌椅让价照给。
+- **问桌椅**：照价答，**同一条里顺带提餐具**（老板 12-05「提一下」。起因：Theresa 那单我们三次只谈桌椅，她以为盘子餐具是含的，派对当天下午 3 点才问到）。报价：`Tables and chairs with tablecloths are $10 a guest, and plates and silverware are $5 a guest, or you're welcome to use your own.` 客人说用自己的桌椅：`Your own tables and chairs work great. Plates and silverware are separate too, so please have your own ready, or we can bring them for $5 a guest.` 桌椅不当让价（D-1119-01，老板 11-19「不再拿送桌椅当让价，最多送餐具」），客人压价最多送餐具，见 SKILL §5.6；以前答应过的桌椅让价照给。
+- **派对前一天的提醒自动说"请自备"**（老板 12-05「加吧 如果他们没定的话」）：`desk order remind` 在前一天发的那条里，订单没带的桌椅、盘子餐具加杯子写进 `Please have your own … ready. If you'd like us to bring the …, please reply here.`；订了全套的不说。客人回了要加：前一天提的照上面"锁单以后才加"直接答应。
+- **派对当天才发现缺餐具或桌椅**（12-05 Theresa）：不回"不含、请自备"就完事。先 `desk ask` 问老板能不能让师傅带或路上买；老板说行再回客人：师傅带过去，总价按 `desk price --utensils N` 算（在 $599 最低消费以内就不加钱）；路上临时买的要说 `may not be exactly like the set on our website`。
 - **桌椅只随派对租，不单租**；每天同价（周中不免费）。
 - **桌椅只有"要"或"不要"，锁单前定好**（老板 11-06 D-1106-03；11-12 D-1112-02 加严）：
   - **为什么**：桌椅现在向第三方租，每场都有额外成本（老板 11-12：「我们需要向第三方服务商租赁桌椅，我们也有额外的成本，所以需要提前确定好到底需不需要桌椅，临时添加可能会提供不了」）。对客不说是租的，只说每场提前给他留好。
