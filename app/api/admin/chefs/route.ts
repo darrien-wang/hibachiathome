@@ -8,6 +8,7 @@ import { setupCountsOf, type InvoiceLite } from "@/lib/prep-bom"
 import { logisticsLedgerRows, sumCents, sumHeads, type LogisticsOrder } from "@/lib/logistics-pay"
 import { registerFinalPayment } from "@/lib/final-payment"
 import { assetLabel } from "@/lib/staff-assets"
+import { cardShareFor, orderSharers } from "@/lib/card-tip-split"
 import { chefDriveMiles, type DriveMiles } from "@/lib/chef-drive-miles"
 import { CARD_PROCESSING_RATE, cardProcessingFeeInside, DEFAULT_SALES_TAX_RATE, normalizePricingTerms, pricingTermsFor, salesTaxOn, type PricingTerms } from "@/config/pricing-rules"
 import { formatTaxRate } from "@/lib/sales-tax-rate"
@@ -1120,6 +1121,27 @@ export async function POST(request: NextRequest) {
         const taxCents = tax?.taxCents ?? 0
         const feeCents = v2 ? Math.round(cardProcessingFeeInside(grossCents / 100) * 100) : grossCents - Math.round(grossCents / (1 + CARD_FEE_RATE))
         const netCents = Math.max(0, grossCents - taxCents - feeCents)
+        // 同一场几位主厨：卡上小费平分（老板 2026-12-06，Kande 12/5「两个师傅的小费也要均分」）。
+        // 分的人和人头平分同一拨：在岗、不是帮手、不是一口价（lib/card-tip-split.ts）。
+        // 实刷、税、手续费也按同样的份拆给这一位记，师傅对账单上那行
+        // "到账 − 尾款 = 小费" 才对得上他自己那份。
+        const tipTotalCents = Math.max(0, netCents - balanceRefCents)
+        const { data: mates } = await supabase
+          .from("order_staff_assignments")
+          .select("id, staff_member_id, created_at, pay_fixed_cents")
+          .eq("order_id", asn.order_id)
+          .in("assignment_status", ACTIVE_ASSIGNMENT)
+          .neq("assignment_role", HELPER_ROLE)
+        const mateRows = (mates ?? []) as Array<{ id: string; staff_member_id: string; created_at: string | null; pay_fixed_cents: number | null }>
+        const sharerRows = orderSharers(mateRows.filter((m) => m.pay_fixed_cents == null).map((m) => ({ id: String(m.id), createdAt: m.created_at })))
+        const split = cardShareFor(sharerRows, String(body.assignment_id))
+        let tipShareNames: string[] = []
+        if (split.n > 1) {
+          const staffIds = sharerRows.map((s) => mateRows.find((m) => String(m.id) === s.id)?.staff_member_id).filter(Boolean) as string[]
+          const { data: staffRows } = await supabase.from("staff_members").select("id, display_name, full_name").in("id", staffIds)
+          const byId = new Map(((staffRows ?? []) as Staff[]).map((s) => [String(s.id), nameOf(s)]))
+          tipShareNames = staffIds.map((id) => byId.get(id) ?? "?")
+        }
         return NextResponse.json({
           ok: true,
           found: true,
@@ -1144,7 +1166,17 @@ export async function POST(request: NextRequest) {
           chosenTipCents: duplicateCashCents > 0 ? null : typeof ord?.chosen_gratuity_cents === "number" ? ord.chosen_gratuity_cents : null,
           // > 0 = 这单还挂着一笔记重了的现金尾款，页面要提醒。
           duplicateCashCents,
-          tipCents: Math.max(0, netCents - balanceRefCents),
+          // 整场的小费（净额 − 应收尾款），和这一位的那份。只有一位主厨时两个一样。
+          tipTotalCents,
+          tipCents: split.share(tipTotalCents),
+          // 几位平分、是谁（派工先后）；tipSharer = false：点的这位是帮手或一口价，不参与分。
+          tipShareN: split.n,
+          tipShareNames,
+          tipSharer: split.index >= 0,
+          // 这一位记账用的那份实刷 / 税 / 手续费（一位主厨时就是整笔；不参与分的照整笔记，小费是 0）。
+          grossShareCents: split.index >= 0 ? split.share(grossCents) : grossCents,
+          taxShareCents: split.index >= 0 ? split.share(taxCents) : taxCents,
+          feeShareCents: split.index >= 0 ? split.share(feeCents) : feeCents,
         })
       }
       case "recompute_gratuity": {
