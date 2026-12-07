@@ -1413,8 +1413,10 @@ export async function POST(request: NextRequest) {
         // 补差 / 扣款（2026-10-23）：结过的场事后发现算错了——路费少给、食材加工费漏扣——
         // 不动已经结的那张单，在下一期结算里加一行，名目写清楚。存在 chef_files 里
         // kind="other"、status="approved"、amount_cents 带正负号（正 = 补给师傅，负 = 扣），title 是名目。
-        const { data: adjRows } = await supabase.from("chef_files").select("id, title, amount_cents").eq("staff_member_id", body.id).eq("kind", "other").eq("status", "approved").not("amount_cents", "is", null)
-        const adjust = only ? [] : ((adjRows ?? []) as Array<{ id: string; title: string | null; amount_cents: number | null }>)
+        const { data: adjRows } = await supabase.from("chef_files").select("id, title, amount_cents, order_id").eq("staff_member_id", body.id).eq("kind", "other").eq("status", "approved").not("amount_cents", "is", null)
+        // 单场结：只带挂在这几场上的补差/扣款（老板 2026-12-07 起这些显示在那一场里，结那一场就一起结掉）。
+        const pickedOrders = new Set(picked.map((x) => x.orderId))
+        const adjust = ((adjRows ?? []) as Array<{ id: string; title: string | null; amount_cents: number | null; order_id: string | null }>).filter((f) => !only || (!!f.order_id && pickedOrders.has(f.order_id)))
         const adjustCents = adjust.reduce((a, f) => a + (f.amount_cents ?? 0), 0)
         // 好评奖励 2026-09-28 起默认每月单独结（settle_reviews 出自己的对账单）；
         // 2026-11-09 老板：结算时可以勾"好评一起结"，待结的好评就并进这一期（include_reviews）。
@@ -1482,7 +1484,11 @@ export async function POST(request: NextRequest) {
             })),
           reviews: reviewRows2.map((r) => ({ platform: r.platform, date: r.review_date, reviewer: r.reviewer, hasPhoto: r.has_photo, excerpt: r.excerpt, url: r.url ?? null, cents: r.cents })),
           reimb: { count: reimb.length, cents: reimbCents },
-          adjustments: adjust.map((f) => ({ title: (f.title ?? "").trim() || "调整", cents: f.amount_cents ?? 0 })),
+          // orderNo：挂在本期某一场上的，对账单把它放进那一场的卡片（老板 2026-12-07「得分摊到每单里去看」）。
+          adjustments: adjust.map((f) => {
+            const on = f.order_id ? picked.find((x) => x.orderId === f.order_id) : undefined
+            return { title: (f.title ?? "").trim() || "调整", cents: f.amount_cents ?? 0, ...(on?.orderNo ? { orderNo: on.orderNo } : {}) }
+          }),
           totals: { payCents: pay, tablesCents: tables, travelCents: travel, prepFeeCents: prepFee, reviewCents: review, tipCents: tip, cashCents: cash, reimbCents, adjustCents, netCents: net },
         }
         const figures = {

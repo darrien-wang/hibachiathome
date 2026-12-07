@@ -35,6 +35,12 @@ const TABS: Array<[ChefTabKey, string]> = [
 ]
 
 /** 这场的桌椅钱怎么算的：套餐按人头，单租的椅子按件，单租的桌子不给工钱（D-1106-03）。 */
+/** 补差/扣款的名目在那一场里写短一点：去掉开头的日期和括号里的说明，全文放鼠标提示。 */
+function adjShort(title: string | null): string {
+  const t = (title ?? "").split(/[（(：:]/)[0].replace(/^\d{1,2}\/\d{1,2}\s*(周.)?\s*/, "").trim()
+  return t || (title ?? "").trim() || "调整"
+}
+
 function tablePayLabel(s: ShiftRow): string {
   const p = s.setupPieces ?? { chairs: 0, tables: 0 }
   // 订单上一件都没有（老板扳成"带了"）：服务端按全场人头算套餐。
@@ -171,6 +177,15 @@ export function ChefDialog({
   // 补差 / 扣款：结过的场事后算错了，在下一期加一行（chef_files kind=other，金额带正负号）。
   const approvedAdjust = (d?.files ?? []).filter((f) => f.kind === "other" && f.status === "approved" && f.amount_cents != null)
   const adjustTotal = approvedAdjust.reduce((a, f) => a + (f.amount_cents ?? 0), 0)
+  // 挂了单号、那一场又在本期里的补差/扣款，放进那一场那一行（老板 2026-12-07「以后这个得分摊到每单里去看 不然注意不到」）；
+  // 净额合计不变，下面的补差列表只剩挂不上的。
+  const adjustByOrder = useMemo(() => {
+    const open = new Set(openRows.map((s) => s.orderId))
+    const by = new Map<string, typeof approvedAdjust>()
+    for (const f of approvedAdjust) if (f.order_id && open.has(f.order_id)) by.set(f.order_id, [...(by.get(f.order_id) ?? []), f])
+    return by
+  }, [openRows, approvedAdjust])
+  const looseAdjust = approvedAdjust.filter((f) => !(f.order_id && adjustByOrder.has(f.order_id)))
   const payTotal = openRows.reduce((a, s) => a + (s.paySettledAt ? 0 : s.payCents), 0)
   const tablesTotal = openRows.reduce((a, s) => a + s.tablesCents, 0)
   const travelTotal = openRows.reduce((a, s) => a + s.travelCents, 0)
@@ -1028,7 +1043,8 @@ export function ChefDialog({
               </div>
               {openRows.length === 0 ? <div style={{ padding: "10px 0", color: "var(--color-neutral-600)" }}>没有可结的场次。</div> : null}
               {[...openRows, ...(showSettled ? settledRecent : [])].map((s) => {
-                const rowNet = shiftNet(s)
+                const rowAdj = s.settledAt ? [] : adjustByOrder.get(s.orderId) ?? []
+                const rowNet = shiftNet(s) + rowAdj.reduce((a, f) => a + (f.amount_cents ?? 0), 0)
                 return (
                   <div key={s.assignmentId} style={{ display: "grid", gridTemplateColumns: SETTLE_COLS, gap: 10, padding: "7px 0", borderBottom: "1px solid var(--color-line)", alignItems: "center", opacity: s.settledAt ? 0.45 : 1 }}>
                     <div style={{ minWidth: 0 }}>
@@ -1083,6 +1099,11 @@ export function ChefDialog({
                             · 食材加工 −{money(s.prepFeeCents)}
                           </span>
                         ) : null}
+                        {rowAdj.map((f) => (
+                          <span key={f.id} title={f.title ?? ""} style={{ color: "var(--color-accent-700)", fontWeight: 700 }}>
+                            · {(f.amount_cents ?? 0) < 0 ? `扣 −${money(-(f.amount_cents ?? 0))}` : `补 +${money(f.amount_cents ?? 0)}`}：{adjShort(f.title)}
+                          </span>
+                        ))}
                       </div>
                     </div>
                     <span style={{ textAlign: "right", whiteSpace: "nowrap", color: s.paySettledAt && !s.settledAt ? "var(--color-neutral-500)" : undefined }} title={`人头费 ${money(s.payCents)} + 桌椅 ${money(s.tablesCents)} + 路费 ${money(s.travelCents)}${s.paySettledAt && !s.settledAt ? "；人头费已提前结过" : ""}`}>
@@ -1122,7 +1143,7 @@ export function ChefDialog({
                 <span>+ 已批报销（{approvedReimb.length} 张）</span>
                 <span>{money(reimbTotal)}</span>
               </div>
-              {approvedAdjust.map((f) => (
+              {looseAdjust.map((f) => (
                 <div key={f.id} style={{ display: "flex", justifyContent: "space-between", padding: "7px 0", borderBottom: "1px solid var(--color-line)", color: "var(--color-neutral-700)" }}>
                   <span>{(f.amount_cents ?? 0) >= 0 ? "+ 补差" : "− 扣"}：{f.title || "调整"}</span>
                   <span>{(f.amount_cents ?? 0) < 0 ? `−${money(-(f.amount_cents ?? 0))}` : money(f.amount_cents ?? 0)}</span>
