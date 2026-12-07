@@ -11,6 +11,7 @@ import {
   newAlbumToken,
   seedRank,
 } from "@/lib/party-album"
+import { albumShotPhases } from "@/lib/chef-shots"
 
 // Server half of the party album: create one per order, take uploads (guest or
 // staff), copy the chef's shots in, list what is in it.
@@ -210,7 +211,7 @@ export async function albumIndex(
  */
 export async function importChefPhotos(supabase: SupabaseClient, album: AlbumRow, addedBy: string, includeSetup = false): Promise<number> {
   if (!album.order_id) return 0
-  const phases = includeSetup ? ["setup", "volcano", "after"] : ["volcano", "after"]
+  const phases = albumShotPhases(includeSetup)
   const { data: photos } = await supabase
     .from("order_photos")
     .select("storage_path, content_type, bytes, phase")

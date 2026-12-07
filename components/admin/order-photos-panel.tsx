@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import { requiredShots, SHOT_LABEL_ZH, SHOT_PHASES } from "@/lib/chef-shots"
 
 // ============================================================
 // 派对照片 · what the chef shot at the party
@@ -44,18 +45,20 @@ export function OrderPhotosPanel({ adminKey, orderId }: { adminKey: string; orde
   if (photos.length === 0) {
     return (
       <p style={{ fontSize: 13, color: "#9ca3af", margin: 0 }}>
-        还没有照片（厨师在备料单上传：摆好的全景要拍到地垫、洋葱火山视频必拍，是生日录唱生日歌）
+        还没有照片（厨师在备料单上传。每场 4 个镜头：摆好的全景要拍到地垫、洋葱火山、下锅特写、出锅特写；是生日录唱生日歌）
         {error ? ` · ${error}` : ""}
       </p>
     )
   }
 
   // 2026-10-21 起：摆好的全景（拍到地垫）、洋葱火山视频必拍；"更多"里是生日歌和其他。
-  const groups: Array<{ key: string; label: string; required?: boolean }> = [
-    { key: "setup", label: "摆好的全景", required: true },
-    { key: "volcano", label: "洋葱火山视频", required: true },
-    { key: "after", label: "生日歌 + 更多" },
-  ]
+  // 2026-12-08 的派对起每场 4 个镜头：再加下锅特写、出锅特写（lib/chef-shots.ts）。
+  const required = requiredShots(photos.map((p) => p.created_at))
+  const groups: Array<{ key: string; label: string; required?: boolean }> = SHOT_PHASES.map((key) => ({
+    key,
+    label: SHOT_LABEL_ZH[key],
+    required: required.includes(key),
+  }))
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>

@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { createServerSupabaseClient } from "@/lib/supabase"
 import { resolveAdminActor } from "@/lib/admin-auth"
+import { SHOT_PHASES } from "@/lib/chef-shots"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -81,7 +82,7 @@ export async function GET(request: NextRequest) {
 //   POST { action: "slot", orderId, phase, type, size }  -> { path, url }
 //   POST { action: "done", orderId, phase, path }        -> { ok, id }
 
-const PHASES = new Set(["setup", "volcano", "after"])
+const PHASES = new Set<string>(SHOT_PHASES)
 const MEDIA_TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -106,7 +107,7 @@ export async function POST(request: NextRequest) {
   const orderId = String(body.orderId ?? "")
   const phase = String(body.phase ?? "")
   if (!UUID_RE.test(orderId)) return NextResponse.json({ error: "orderId required" }, { status: 400 })
-  if (!PHASES.has(phase)) return NextResponse.json({ error: "phase 只能是 setup / volcano / after" }, { status: 400 })
+  if (!PHASES.has(phase)) return NextResponse.json({ error: "phase 只能是 setup / volcano / sizzle / plated / after" }, { status: 400 })
 
   if (body.action === "slot") {
     const type = String(body.type ?? "").toLowerCase()

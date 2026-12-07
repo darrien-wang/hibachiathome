@@ -42,7 +42,7 @@ export function sharePlan(platform: SharePlatform, ctx: { title: string; shareLi
     case "instagram":
       return { kind: "file", prefer: "video", caption: `${ctx.title} 🔥 Hibachi night with @realhibachi` }
     case "tiktok":
-      return { kind: "file", prefer: "video", caption: `${ctx.title} 🔥 #hibachi #hibachiparty #partyideas` }
+      return { kind: "file", prefer: "video", caption: `${ctx.title} 🔥 Hibachi night with @realhibachi #hibachi #hibachiparty #partyideas` }
     case "facebook":
       return { kind: "open", url: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(ctx.shareLink)}` }
     case "x":

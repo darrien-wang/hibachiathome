@@ -13,6 +13,8 @@ test("Instagram and TikTok get the file, never a link", () => {
       assert.equal(plan.prefer, "video")
       assert.ok(!plan.caption.includes("http"))
       assert.ok(plan.caption.startsWith("Tommy's Party"))
+      // A guest's post that tags us shows up for their friends - and for us (2026-12-07).
+      assert.ok(plan.caption.includes("@realhibachi"), p)
     }
   }
 })
