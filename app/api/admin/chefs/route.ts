@@ -31,6 +31,7 @@ import {
 } from "@/lib/chef-notify"
 import { ackNotices } from "@/lib/chef-notices"
 import { phoneDigits10 } from "@/lib/staff-phones"
+import { roleOf, STAFF_ROLES } from "@/lib/staff-roles"
 import { isOutsourced, keepOutsourcedMark, outsourceBlocker, outsourcedMark, partnerInvoiceUrl, withOutsourcedMark, type OutsourcedMark } from "@/lib/outsourced"
 import { newInvoiceToken } from "@/lib/partner-invoice"
 import { assignPartner } from "@/lib/partner-settlement-server"
@@ -548,7 +549,7 @@ export async function GET(request: NextRequest) {
       name: nameOf(s),
       phone: s.phone ?? null,
       status: s.status,
-      role: isLogistics(s) ? ("logistics" as const) : ("chef" as const),
+      role: roleOf(typeof s.role === "string" ? s.role : null),
       logi: logiBy.get(s.id) ?? null,
       // 当帮手：已经跟完的台数 / 接下来要跟的
       helpDone: (helpBy.get(s.id) ?? []).filter((h) => h.done).length,
@@ -748,7 +749,7 @@ export async function POST(request: NextRequest) {
             // The column's check constraint allows employee / contractor_individual / freelancer / other;
             // "contractor" (the old default) made every create fail with a 500.
             staff_type: str(body.staff_type, 30) || "contractor_individual",
-            role: logi ? "logistics" : "chef",
+            role: logi ? "logistics" : roleOf(str(body.role, 20)),
             // 后勤从这天起的单开始算人头；不填就是今天。
             pay_start_date: logi ? dateOrNull(body.pay_start_date) ?? ptToday() : null,
             status: "active",
@@ -790,7 +791,7 @@ export async function POST(request: NextRequest) {
         if ("billing_cycle" in f) patch.billing_cycle = str(f.billing_cycle, 20) || "weekly"
         if ("status" in f && ["active", "inactive"].includes(String(f.status))) patch.status = String(f.status)
         if ("is_bookable" in f) patch.is_bookable = Boolean(f.is_bookable)
-        if ("role" in f && ["chef", "logistics"].includes(String(f.role))) {
+        if ("role" in f && (STAFF_ROLES as readonly string[]).includes(String(f.role))) {
           patch.role = String(f.role)
           patch.is_bookable = f.role !== "logistics"
         }

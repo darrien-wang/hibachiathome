@@ -64,9 +64,8 @@ export function shiftNet(s: ShiftRow): number {
   return (s.paySettledAt ? 0 : s.payCents) + s.tablesCents + s.travelCents + s.cardTipCents - s.cashCents - (s.prepFeeCents ?? 0)
 }
 
-/** 员工分类：厨师上门做饭，后勤备货（按订单人头结，不派单）。 */
-export type StaffRole = "chef" | "logistics"
-export const ROLE_LABELS: Record<StaffRole, string> = { chef: "厨师", logistics: "后勤" }
+import type { StaffRole } from "@/lib/staff-roles"
+export { ROLE_LABELS, STAFF_ROLES, roleOf, type StaffRole } from "@/lib/staff-roles"
 /** 后勤的一单：人头 = 大人 + 收费小孩 × 0.5（免费小孩不计）。 */
 export type LogisticsRow = { orderId: string; orderNo: string | null; date: string; customer: string | null; adults: number; kids: number; littles: number; heads: number; cents: number }
 /** open = 勾了且办了（可结）；upcoming = 勾了还没办；candidates = 没勾的单。 */

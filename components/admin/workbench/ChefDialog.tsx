@@ -767,6 +767,8 @@ export function ChefDialog({
               <Field label="岗位">
                 <select className="input" value={profile.role ?? "chef"} disabled={!owner} onChange={(e) => setProfile({ ...profile, role: e.target.value })}>
                   <option value="chef">厨师</option>
+                  <option value="apprentice">学徒</option>
+                  <option value="temp">临时工</option>
                   <option value="logistics">后勤</option>
                 </select>
               </Field>

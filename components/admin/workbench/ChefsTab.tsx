@@ -5,7 +5,7 @@ import { adminJson } from "./api"
 import { ChefShare } from "./ChefShare"
 import { Chip, Dialog, DialogHead, Field } from "./ui"
 import { addDays, dowZh, md, money, prettyPhone, ptToday, type OrderRow } from "./helpers"
-import { ROLE_LABELS, shiftNet, weekStartOf, type ChefSummary, type MediaItem, type StaffRole } from "./chef-types"
+import { ROLE_LABELS, STAFF_ROLES, shiftNet, weekStartOf, type ChefSummary, type MediaItem, type StaffRole } from "./chef-types"
 import { BILLING_LABELS, rateLabel } from "@/lib/chef-pay"
 import type { WorkbenchSettings } from "@/lib/workbench-settings-shared"
 import { shotTagZh } from "@/lib/chef-shots"
@@ -45,7 +45,8 @@ export function ChefsTab({
   const [week, setWeek] = useState(thisWeekStart)
   const [showAdd, setShowAdd] = useState(false)
   const [roleFilter, setRoleFilter] = useState<"all" | StaffRole>("all")
-  const hasLogistics = chefs.some((c) => c.role === "logistics")
+  // 分类筛选：名单里有的类别才出按钮（厨师 / 学徒 / 临时工 / 后勤，老板 2026-12-07）。
+  const rolesShown = STAFF_ROLES.filter((k) => chefs.some((c) => (c.role ?? "chef") === k))
   const weekEnd = addDays(week, 6)
   const weekTitle = week === thisWeekStart ? "本周" : week === addDays(thisWeekStart, -7) ? "上周" : week === addDays(thisWeekStart, 7) ? "下周" : `${md(week)} 那周`
   const weekLabel = `${md(week)} – ${md(weekEnd)}`
@@ -136,9 +137,9 @@ export function ChefsTab({
               ))}
             </div>
           ) : null}
-          {hasLogistics ? (
+          {rolesShown.length > 1 ? (
             <div style={{ display: "flex" }}>
-              {(["all", "chef", "logistics"] as const).map((k) => (
+              {(["all", ...rolesShown] as const).map((k) => (
                 <Chip key={k} small active={roleFilter === k} onClick={() => setRoleFilter(k)} style={{ marginLeft: k === "all" ? 0 : -1 }}>
                   {k === "all" ? "全部" : ROLE_LABELS[k]} {k === "all" ? chefs.length : chefs.filter((c) => (c.role ?? "chef") === k).length}
                 </Chip>
@@ -163,7 +164,7 @@ export function ChefsTab({
                     <td style={{ whiteSpace: "nowrap" }}>
                       <div style={{ fontWeight: 600 }}>
                         {c.name}
-                        {c.role === "logistics" ? <span className="tag tag-neutral" style={{ marginLeft: 6 }}>后勤</span> : null}
+                        {c.role && c.role !== "chef" ? <span className="tag tag-neutral" style={{ marginLeft: 6 }}>{ROLE_LABELS[c.role]}</span> : null}
                         {c.status !== "active" ? <span className="tag tag-faint" style={{ marginLeft: 6 }}>停用</span> : null}
                       </div>
                       <div style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>{prettyPhone(c.phone)}</div>
@@ -231,7 +232,10 @@ export function ChefsTab({
               {rows.map(({ c, weekCount, weekGuests, net }) => (
                 <article key={c.id} className="card wb-row" onClick={() => onOpenChef(c.id, c.role === "logistics" ? "settle" : "profile")} style={{ gap: 8, padding: 14 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                    <div style={{ fontFamily: "var(--font-heading)", fontWeight: 800, fontSize: 17 }}>{c.name}</div>
+                    <div style={{ fontFamily: "var(--font-heading)", fontWeight: 800, fontSize: 17 }}>
+                      {c.name}
+                      {c.role === "apprentice" || c.role === "temp" ? <span className="tag tag-neutral" style={{ marginLeft: 6, fontFamily: "inherit", fontWeight: 400 }}>{ROLE_LABELS[c.role]}</span> : null}
+                    </div>
                     <span style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>{c.role === "logistics" ? "后勤" : c.areas.join(" / ")}</span>
                   </div>
                   <div style={{ fontSize: 13, color: "var(--color-neutral-700)" }}>{prettyPhone(c.phone)}</div>
@@ -290,7 +294,7 @@ function AddChefDialog({ adminKey, settings, onClose, onDone }: { adminKey: stri
       const r = await adminJson<{ ok: boolean; id?: string; error?: string }>(adminKey, "/api/admin/chefs", {
         body: logi
           ? { action: "create", role: "logistics", name: form.name.trim(), phone: form.phone.trim(), wechat: form.wechat.trim(), per_head_cents: Math.round(Number(form.logiPerHead) * 100) || 0, pay_start_date: form.payStart }
-          : { action: "create", name: form.name.trim(), phone: form.phone.trim(), wechat: form.wechat.trim(), base_pay_cents: Math.round(Number(form.base) * 100) || 0, head_from: Number(form.headFrom) || 0, per_head_cents: Math.round(Number(form.perHead) * 100) || 0, billing_cycle: form.billing, areas: form.areas, skills: form.skills },
+          : { action: "create", role: form.role, name: form.name.trim(), phone: form.phone.trim(), wechat: form.wechat.trim(), base_pay_cents: Math.round(Number(form.base) * 100) || 0, head_from: Number(form.headFrom) || 0, per_head_cents: Math.round(Number(form.perHead) * 100) || 0, billing_cycle: form.billing, areas: form.areas, skills: form.skills },
       })
       if (r.ok && r.id) onDone(r.id)
       else setMsg(r.error ?? "添加失败")
@@ -305,7 +309,7 @@ function AddChefDialog({ adminKey, settings, onClose, onDone }: { adminKey: stri
       <DialogHead title="添加员工" lines={[logi ? "后勤按她做的单的人头结：大人 1、小孩 0.5，每周日结一次。做了哪几单在她的结算页勾。" : "名字和电话先填，工价用默认值，之后在资料页改。"]} onClose={onClose} />
       <div className="dialog-col" style={{ gap: 12 }}>
         <div style={{ display: "flex" }}>
-          {(["chef", "logistics"] as const).map((k) => (
+          {STAFF_ROLES.map((k) => (
             <Chip key={k} active={form.role === k} onClick={() => setForm({ ...form, role: k })} style={{ marginLeft: k === "chef" ? 0 : -1 }}>
               {ROLE_LABELS[k]}
             </Chip>
