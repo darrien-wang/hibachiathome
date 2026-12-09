@@ -247,12 +247,13 @@ export function DayMap({ adminKey, date, onClose, onOpenOrder }: { adminKey: str
   const plan = useMemo(() => allPlans.find((p) => p.key === tier) ?? allPlans[0] ?? null, [allPlans, tier])
 
   const cur = placed.find((s) => s.id === open) ?? null
-  // 打开时：派过人就停在"现在派的"（和份额页、订单一致）；一个人都没派才停在定下来的那版
+  // 打开时：定过最终路线就停在最终路线（老板 2026-12-09「这个默认要选中最终路线，因为我有时候选了这个
+  // 路线，进到页面里默认不是最终路线」）；没定过才停在"现在派的"（和份额页、订单一致），都没有看稳妥那版
   useEffect(() => {
     if (tierPicked || !d) return
     const k = d.dayPlan?.chosenKey
-    if (d.actual) setTier("actual")
-    else if (k && d.plans.some((p) => p.key === k)) setTier(k)
+    if (k && d.plans.some((p) => p.key === k)) setTier(k)
+    else if (d.actual) setTier("actual")
     setTierPicked(true)
   }, [d, tierPicked])
 
