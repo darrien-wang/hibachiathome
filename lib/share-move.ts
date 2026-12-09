@@ -17,6 +17,8 @@ export type BoardStop = {
   /** 折算人数（小孩 0.5）。 */
   guests: number
   tables: boolean
+  /** 桌椅留到最后回来收（排班按没桌椅算，tables 已经是 false）。 */
+  tablesLater?: boolean
   plan: { chefs: number }
   difficulty: { score: number } | null
   requestedChefId?: string | null

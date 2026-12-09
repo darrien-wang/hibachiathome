@@ -46,6 +46,7 @@ type OrderRow = {
   difficulty_note?: string | null
   difficulty_source?: string | null
   requested_staff_member_id?: string | null
+  tables_pickup_later?: boolean | null
 }
 
 type DriveSource = "google_traffic" | "google" | "osrm" | "none"
@@ -130,7 +131,7 @@ export async function GET(request: NextRequest) {
   // 不做时区换算——换算会把 12:00 变成前一天。
   const { data } = await supabase
     .from("orders")
-    .select("id, order_no, customer_name, customer_phone, event_start, event_address, guest_adult_count, guest_child_count, order_status, created_at, invoice_data, setup_selection, dispatch_plan, difficulty_score, difficulty_note, difficulty_source, requested_staff_member_id")
+    .select("id, order_no, customer_name, customer_phone, event_start, event_address, guest_adult_count, guest_child_count, order_status, created_at, invoice_data, setup_selection, dispatch_plan, difficulty_score, difficulty_note, difficulty_source, requested_staff_member_id, tables_pickup_later")
     .gte("event_start", `${date}T00:00:00`)
     .lt("event_start", `${date}T23:59:59`)
     .order("event_start")
@@ -155,8 +156,13 @@ export async function GET(request: NextRequest) {
     lat: number | null
     lng: number | null
     approx: boolean
-    /** 这一场要布置桌椅（发票或 setup 里订了桌椅）。 */
+    /** 这一场要布置桌椅（发票或 setup 里订了桌椅），而且做完要当场收：和下一台之间多留 30 分。 */
     tables: boolean
+    /**
+     * 有桌椅，但桌椅先留在客人家，这位师傅当天最后一台做完再回来收（老板 2026-12-09，Carla → Raquel
+     * 12/12 隔 3 分钟车程就差收桌椅那 30 分）：排班当它没桌椅，不多留那 30 分。
+     */
+    tablesLater: boolean
     /** 派工计划：几位师傅几台灶、哪来的（lib/dispatch-plan.ts）。两位以上的单图上要点名。 */
     plan: { chefs: number; grills: number; source: "rule" | "owner" | "promise" }
     /** 难度小结（2026-11-13）：1–5 分 + 理由，内部看。没打分是 null。 */
@@ -171,6 +177,9 @@ export async function GET(request: NextRequest) {
     const geo = addr ? await locate(supabase, resolver, addr) : null
     const t = r.event_start ? new Date(r.event_start) : null
     const startMin = t ? t.getUTCHours() * 60 + t.getUTCMinutes() : 0
+    // 和备料单同一个判定：算出来要装桌子或椅子的就是有桌椅。
+    const hasTables = orderPrep(r.invoice_data ?? null, r.created_at ?? null, r.guest_adult_count ?? 0, r.guest_child_count ?? 0, r.setup_selection ?? null).items.some((i) => i.id === "tables" || i.id === "tables_bare" || i.id === "chairs")
+    const later = hasTables && r.tables_pickup_later === true
     stops.push({
       id: r.id,
       orderNo: r.order_no,
@@ -187,8 +196,8 @@ export async function GET(request: NextRequest) {
       // 图钉不是门口的两种情况：查不到街道退到了城市，或者地址本来就只写了城市。
       // 手工定位过的不算。
       approx: !!geo && (!!geo.approx || (streetless(addr) && !geo.label.includes("手工定位"))),
-      // 和备料单同一个判定：算出来要装桌子或椅子的就是有桌椅。
-      tables: orderPrep(r.invoice_data ?? null, r.created_at ?? null, r.guest_adult_count ?? 0, r.guest_child_count ?? 0, r.setup_selection ?? null).items.some((i) => i.id === "tables" || i.id === "tables_bare" || i.id === "chairs"),
+      tables: hasTables && !later,
+      tablesLater: later,
       plan: (() => {
         const p = planForOrder({ invoice_data: r.invoice_data ?? null, guest_adult_count: r.guest_adult_count, guest_child_count: r.guest_child_count, event_start: r.event_start, dispatch_plan: r.dispatch_plan ?? null })
         return { chefs: p.chefs, grills: p.grills, source: p.source }
@@ -418,11 +427,20 @@ export async function POST(request: NextRequest) {
   const supabase = createServerSupabaseClient()
   if (!supabase) return NextResponse.json({ error: "not configured" }, { status: 500 })
 
-  let body: { address?: string; value?: string; action?: string; date?: string; key?: string; draft?: unknown }
+  let body: { address?: string; value?: string; action?: string; date?: string; key?: string; draft?: unknown; order_id?: string; on?: boolean }
   try {
     body = (await request.json()) as typeof body
   } catch {
     return NextResponse.json({ error: "invalid json" }, { status: 400 })
+  }
+
+  // 桌椅留到最后回来收（老板 2026-12-09）：只改这一单的开关，排班和份额页拖单下次读就按没桌椅算。
+  if (body.action === "set_tables_later") {
+    const orderId = (body.order_id ?? "").trim()
+    if (!/^[0-9a-f-]{36}$/i.test(orderId) || typeof body.on !== "boolean") return NextResponse.json({ error: "order_id and on required" }, { status: 400 })
+    const { error } = await supabase.from("orders").update({ tables_pickup_later: body.on }).eq("id", orderId)
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ ok: true })
   }
 
   // 方案草稿 / 定下最终路线（老板 2026-11-13）。草稿只存在这张表里，不动订单；

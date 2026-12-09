@@ -42,6 +42,8 @@ type Stop = {
   helperIds?: string[]
   /** 要布置桌椅 */
   tables?: boolean
+  /** 桌椅先留在客人家，最后一台做完再回来收：排班不多留 30 分。 */
+  tablesLater?: boolean
   /** 派工计划：几位师傅几台灶（lib/dispatch-plan.ts）。派的人比计划少，这一单要标红。 */
   plan?: { chefs: number; grills: number; source: "rule" | "owner" | "promise" }
   /** 名单改了还没通知的人（老板 2026-11-13）：add = 要发备料单，remove = 要告诉他不用去 */
@@ -182,6 +184,32 @@ export function DayMap({ adminKey, date, onClose, onOpenOrder }: { adminKey: str
   const [editStop, setEditStop] = useState<string | null>(null)
   // 地图上点"难 N"改分：key = 行号:订单 id
   const [editDiff, setEditDiff] = useState<string | null>(null)
+  // 桌椅留到最后回来收（老板 2026-12-09「桌椅先留在那，等会第二台 party 结束再回去收」）：
+  // 点"桌椅"切过去，排班就不给这一场多留收桌椅的 30 分；再点切回来。改完重读，路线跟着重算。
+  const [tablesBusy, setTablesBusy] = useState<string | null>(null)
+  const toggleTablesLater = async (s: Stop) => {
+    const on = !s.tablesLater
+    const ok = await askConfirm({
+      title: on ? "桌椅留到最后回来收" : "桌椅改回当场收",
+      message: on
+        ? `${s.name} 这场的桌椅做完先留在客人家，师傅这天最后一台做完再回来收。排班不再给这一场多留收桌椅的 30 分钟。
+
+记得告诉客人桌椅晚点来收，也告诉师傅最后要回来收。`
+        : `${s.name} 这场的桌椅改回做完当场收，排班重新多留 30 分钟。`,
+      okLabel: on ? "留到最后收" : "改回当场收",
+    })
+    if (!ok) return
+    setTablesBusy(s.id)
+    try {
+      const r = await adminJson<{ ok?: boolean; error?: string }>(adminKey, "/api/admin/day-map", { body: { action: "set_tables_later", order_id: s.id, on } })
+      if (!r.ok) throw new Error(r.error ?? "没存上")
+      await load()
+    } catch (e) {
+      void tell({ title: "没改成", message: e instanceof Error ? e.message : "出错了" })
+    } finally {
+      setTablesBusy(null)
+    }
+  }
   const setDifficulty = async (orderId: string, score: number | null) => {
     try {
       const r = await adminJson<{ ok: boolean; error?: string }>(adminKey, "/api/admin/chefs", { body: { action: "set_difficulty", order_id: orderId, score, by: operatorName() } })
@@ -793,7 +821,18 @@ export function DayMap({ adminKey, date, onClose, onOpenOrder }: { adminKey: str
                           <button type="button" className="btn btn-ghost" style={{ padding: 0, minHeight: 0, fontWeight: 700, fontSize: 14 }} onClick={() => (s.lat !== null ? setOpen(open === id ? null : id) : onOpenOrder(id))}>
                             {s.time} {s.name}
                           </button>
-                          {s.tables ? <Tag cls="tag-accent">桌椅</Tag> : null}
+                          {s.tables || s.tablesLater ? (
+                            <button
+                              type="button"
+                              className="wb-chip wb-chip-sm"
+                              style={{ marginLeft: 6 }}
+                              disabled={tablesBusy === s.id}
+                              title={s.tablesLater ? "桌椅先留在客人家，最后一台做完再回来收（排班不多留 30 分）。点一下改回当场收" : "做完当场收桌椅，和下一台之间多留 30 分。点一下改成留到最后回来收"}
+                              onClick={() => void toggleTablesLater(s)}
+                            >
+                              {s.tablesLater ? "桌椅·最后回来收" : "桌椅"}
+                            </button>
+                          ) : null}
                           {/* 两位以上师傅的单（规则 / 老板 / 答应过客人）：图上点名，派少了标红——Eileen 10-17 两台灶答应了没派 */}
                           {s.plan && (s.plan.chefs > 1 || s.plan.grills > 1) ? <Tag cls="tag-accent">{s.plan.chefs} 厨 · {s.plan.grills} 灶{s.plan.source === "promise" ? "（答应过）" : ""}</Tag> : null}
                           <span style={{ color: "var(--color-neutral-600)" }} title={`${s.headsNote ?? ""}（小孩按 0.5 人）`}> · {headsText(s.guests)} 人</span>
