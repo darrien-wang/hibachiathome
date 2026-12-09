@@ -555,6 +555,26 @@ export const VEGE_MIX: Array<{ id: string; label: string; ratio: number }> = [
   { id: "carrots", label: "Carrots 胡萝卜", ratio: 0.5 / 7.8 },
 ]
 
+/**
+ * 一位大人一份是这一行的多少（和这一行同一个单位），全量备货单用它写「够几份」对数
+ * （老板 2026-12-09「需要 lb，和份数确认就行」）。小孩按半份，所以份数 = 折算人数。
+ * 不按人头算的（青柠、前菜、桌椅、订单另加的）是 null。
+ */
+export function perServing(id: string, unit: string): number | null {
+  const p = PROTEIN_PORTIONS[id]
+  if (p) return p.unit === unit ? p.adult : null
+  if (id === "fried_rice" && unit === "oz") return FRIED_RICE.adult
+  if (id === "salad") return SALAD.adult
+  if (id === "eggs") return 1
+  const v = VEGE_MIX.find((x) => x.id === id)
+  if (v && unit === "oz") return VEGE_OZ.adult * v.ratio
+  if (id === "mixed_vege" && unit === "oz") return VEGE_OZ.adult
+  if (id === "noodles" && unit === "oz") return NOODLE_PORTION.adult / NOODLE_COOKED_PER_DRY
+  const m = MISC_PER_PERSON.find((x) => x.id === id)
+  if (m && m.unit === unit) return m.amount
+  return null
+}
+
 /** 蔬菜合计的提示：总磅数 + 四样各买几（和备货页拆出来的四行同一个算法）。 */
 function vegeAlt(oz: number): string {
   const parts = VEGE_MIX.map((v) => {

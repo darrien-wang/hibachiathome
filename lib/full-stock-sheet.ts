@@ -1,8 +1,9 @@
-import { aggregatePrep, splitVeg, type PrepGroup, type PrepItem } from "@/lib/prep-bom"
+import { aggregatePrep, perServing, splitVeg, type PrepGroup, type PrepItem } from "@/lib/prep-bom"
 import { zhDate, type CoolerParty } from "@/lib/cooler-sheet"
 
 // 全量备货单（老板 2026-11-27）：「我这里还需要全量汇总 备货单盘点」「不是阿姨的切配，
 // 而是当天应该有的所有东西」「避免当天临时少东西」。
+// 2026-12-09 起只写 lb 和 each，不再写盒、根、瓶、包和小字折算（见 fullAmount）。
 // 和阿姨切配单（lib/cooler-sheet.ts）是两张纸：阿姨那张只管切肉切菜煮饭；这张列勾上的几场
 // 一共要用的全部东西——肉海鲜、菜蛋沙拉、前菜面、饭和酱、订单另加的、桌椅装备——对着冰箱
 // 和货架一样一样勾。只写要多少，不写库存（老板：「不需要管库存本身，只需要展示需要多少，
@@ -20,22 +21,40 @@ const SECTIONS: Array<{ group: PrepGroup; title: string }> = [
 const r1 = (n: number) => Math.round(n * 10) / 10
 const up = (n: number) => Math.max(1, Math.ceil(n - 1e-9))
 
-/** 纸上的数：重量写磅；龙虾尾、带子、豆腐、酱料按拿的东西数（只、个、盒、瓶、根、包）。 */
-export function fullAmount(it: Pick<PrepItem, "id" | "qty" | "unit">): string {
+/**
+ * 纸上只用两种单位（老板 2026-12-09「全量备货单不需要统计根和个这种单位了，因为量太大了，现在只需要
+ * 一种单位就行 lb」「也不需要盒」「龙虾那种的话需要个数」「可以按照 each」）：
+ * - 能称的一律写磅：肉、虾、带子、豆腐、菜、饭、面、沙拉、毛豆、煎饺、酱料黄油油酱油（1 汤匙 = 0.5 oz）。
+ * - 一只一只拿的写 each：龙虾尾、鸡蛋、青柠、春卷，还有桌椅装备。
+ * 订单另加的（自助餐服务这种）照订单上的单位。
+ */
+const SHRIMP_PER_LB = 18 // 16/20 规格取中，和 lib/prep-bom.ts 同一个数
+const SCALLOPS_PER_LB = 15 // 10/20 规格取中
+const GYOZA_OZ = 46.5 / 40 // Tai Pei 46.5oz 袋 ≈ 40 个
+const lb = (oz: number) => `${Math.max(0.1, r1(oz / 16))} lb`
+const each = (n: number) => `${up(n)} each`
+
+export function fullAmount(it: Pick<PrepItem, "id" | "qty" | "unit" | "group">): string {
   const { id, qty, unit } = it
-  if (id === "lobster_tail") return `${up(qty / 6)} 只` // 一只 6 oz
-  // 带子 2026-11-28 起清单上就按个数（pcs），走下面 pcs 那一行，不再从 oz 折。
-  if (id === "tofu") return `${up(qty / 16)} 盒` // 16 oz 一盒
-  if (unit === "tbsp") {
-    if (id === "ginger_sauce" || id === "ginger_dressing") return `${up(qty / 32)} 瓶` // 16 oz 瓶 = 32 汤匙
-    if (id === "garlic_butter") return `${up(qty / 16)} 根` // 8 oz 一根
-    if (id === "fried_rice_seasoning") return `${up(qty / 24)} 包` // 12 oz 包
-    return `${up(qty)} 汤匙`
-  }
-  if (unit === "oz") return `${r1(qty / 16)} 磅`
-  if (unit === "pcs") return `${up(qty)} 个`
-  if (unit === "份") return `${up(qty)} 份`
-  return `${r1(qty)} ${unit}`
+  if (it.group === "custom") return `${r1(qty)} ${unit}`
+  if (id === "lobster_tail") return each(qty / 6) // 一只 6 oz
+  if (id === "shrimp" && unit === "pcs") return lb((qty / SHRIMP_PER_LB) * 16)
+  if (id === "scallops" && unit === "pcs") return lb((qty / SCALLOPS_PER_LB) * 16)
+  if (id === "gyoza") return lb(qty * GYOZA_OZ)
+  if (id === "salad") return lb(qty) // 1 份约 1 oz
+  if (id === "edamame") return lb(qty * 12) // 1 份 = 1 袋 12 oz
+  if (unit === "tbsp") return lb(qty / 2) // 1 汤匙 = 0.5 oz
+  if (unit === "oz") return lb(qty)
+  return each(qty)
+}
+
+/** 够几份（一位大人一份，小孩半份）：拿来和人数对一下。不按人头算的是 null。 */
+export function fullServings(it: Pick<PrepItem, "id" | "qty" | "unit" | "group" | "servings">): number | null {
+  if (it.group === "custom" || it.group === "setup") return null
+  if (it.id === "edamame") return Math.round(it.qty) // 一份 = 一盘（一袋）
+  if (it.id === "noodles" && it.servings) return Math.round(it.servings.adult + it.servings.child / 2)
+  const per = perServing(it.id, it.unit)
+  return per ? Math.round(it.qty / per) : null
 }
 
 /** 勾上的几场合在一起的全部用料，按纸上的分区排好。 */
@@ -54,7 +73,7 @@ export function fullStockSheetHtml(ymd: string, parties: CoolerParty[], who?: st
     .map(
       (s) =>
         `<div class="sec"><h2>${esc(s.title)}</h2><table>${s.items
-          .map((i) => `<tr><td class="box"><span></span></td><td class="name">${esc(i.label)}${i.alt ? `<small>${esc(i.alt)}</small>` : ""}</td><td class="amt">${esc(fullAmount(i))}</td></tr>`)
+          .map((i) => `<tr><td class="box"><span></span></td><td class="name">${esc(i.label)}${i.group === "custom" && i.alt ? `<small>${esc(i.alt)}</small>` : fullServings(i) !== null ? `<small>够 ${fullServings(i)} 份</small>` : ""}</td><td class="amt">${esc(fullAmount(i))}</td></tr>`)
           .join("")}</table></div>`,
     )
     .join("")
