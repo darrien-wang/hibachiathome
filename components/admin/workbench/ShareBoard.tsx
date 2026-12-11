@@ -8,7 +8,7 @@ import { addDays, dowZh, md, ptToday } from "./helpers"
 import { headsText } from "@/lib/party-heads"
 import { hoursToParty } from "@/lib/dispatch-plan-order"
 import { ROTATION, TARGET_CHEFS, TARGET_MAX, TARGET_MIN } from "@/lib/chef-share"
-import { checkGroupMove, teamsAfterGroup, unassignedGroups, weekHeads, type BoardDay, type BoardStop, type GroupMove, type MoveCheck } from "@/lib/share-move"
+import { boardRows, checkGroupMove, teamsAfterGroup, unassignedGroups, weekHeads, type BoardChef, type BoardDay, type BoardStop, type GroupMove, type MoveCheck } from "@/lib/share-move"
 
 // 份额页 · 拖单调人数（老板 2026-11-14「能够简单的分配每周的总人数，自主的给某些师傅加单和减单」）。
 //
@@ -21,7 +21,7 @@ import { checkGroupMove, teamsAfterGroup, unassignedGroups, weekHeads, type Boar
 // 拖组上面那条"连台"就是整组一起换人，拖里面的单张还是只动这一张。
 
 type DayResp = BoardDay & {
-  chefs: Array<{ id: string; name: string; active: boolean; canHelp: boolean }>
+  chefs: BoardChef[]
   /** 外包的单（lib/outsourced.ts）：不上这张板，只看还欠不欠"不用去"的通知。stops 里只有直营的。 */
   outsourced?: Array<Pick<BoardStop, "id" | "name" | "time" | "pending">>
   /** 日历地图的路线方案（同一个接口），未派里成组用 */
@@ -50,6 +50,8 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
   const [history, setHistory] = useState<Undo[]>([])
   // 只看一位师傅（老板 2026-11-19「截图给师傅看，需要看日期，但是不想让他看到其他人的排单」）。
   const [only, setOnly] = useState<string | null>(null)
+  // 收起来的人（不可派的、这周没单的临时工）要不要列出来（老板 2026-12-10）
+  const [showAll, setShowAll] = useState(false)
   const today = ptToday()
 
   const loadDay = useCallback(
@@ -75,7 +77,7 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
 
   const loaded = dates.map((d) => days[d]).filter((d): d is DayResp => !!d)
   const staff = useMemo(() => {
-    const m = new Map<string, { id: string; name: string; active: boolean; canHelp: boolean }>()
+    const m = new Map<string, BoardChef>()
     for (const d of loaded) for (const c of d.chefs ?? []) m.set(c.id, c)
     return m
   }, [loaded])
@@ -84,18 +86,9 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
   const totals = useMemo(() => weekHeads(loaded), [loaded])
 
   // 行：跟上面饼图一样按这周人数从多到少（老板 2026-11-26），一样多再按单数，再按派单顺序；最后是未派。
-  // 这周有单但已不可派的人也列出来。拖完单人数变了，行会跟着重排。
-  const rows = useMemo(() => {
-    const ids = new Set<string>([...activeIds, ...totals.keys()])
-    const list = [...ids].filter((id) => staff.has(id))
-    const rank = (id: string) => {
-      const i = ROTATION.indexOf(nameOf(id))
-      return i >= 0 ? i : ROTATION.length
-    }
-    const heads = (id: string) => totals.get(id)?.heads ?? 0
-    const parties = (id: string) => totals.get(id)?.parties ?? 0
-    return list.sort((a, b) => heads(b) - heads(a) || parties(b) - parties(a) || rank(a) - rank(b) || nameOf(a).localeCompare(nameOf(b)))
-  }, [activeIds, totals, staff, nameOf])
+  // 不可派的人、这周没单的临时工收起来（老板 2026-12-10），上面一行写着收了谁，点"显示"列回来。
+  // 拖完单人数变了，行会跟着重排。
+  const { rows, off, offParties, idleTemps } = useMemo(() => boardRows(loaded, [...staff.values()], { rotation: ROTATION, showAll }), [loaded, staff, showAll])
 
   const cellBody = (chef: string | null, date: string) => {
     const d = days[date]
@@ -410,6 +403,18 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
           </button>
         </span>
       </div>
+      {!only && off.length + idleTemps.length > 0 ? (
+        <div style={{ fontSize: 12, color: "var(--color-neutral-600)", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <span>
+            {showAll ? "收起来的人都列在下面了" : "已收起"}
+            {off.length ? ` · 不可派的 ${off.map(nameOf).join("、")}${offParties ? `（这周手上还有 ${offParties} 单）` : ""}` : ""}
+            {idleTemps.length ? ` · 这周没单的临时工 ${idleTemps.map(nameOf).join("、")}` : ""}
+          </span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowAll((v) => !v)}>
+            {showAll ? "收起" : "显示"}
+          </button>
+        </div>
+      ) : null}
       {err ? <div style={{ color: "var(--color-accent)", fontSize: 13 }}>读不出来：{err}</div> : null}
       {loaded.length < dates.length && !err ? <div style={{ fontSize: 13, color: "var(--color-neutral-600)" }}>读取这周每天的单和车程…</div> : null}
       <div style={{ overflowX: "auto" }}>
@@ -425,7 +430,7 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
             </tr>
           </thead>
           <tbody>
-            {(only ? rows.filter((id) => id === only) : rows).map((id) => {
+            {(only ? [only].filter((id) => staff.has(id)) : rows).map((id) => {
               const t = totals.get(id)
               const note = only ? null : targetNote(id)
               return (

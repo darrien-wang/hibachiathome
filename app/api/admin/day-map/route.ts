@@ -302,6 +302,8 @@ export async function GET(request: NextRequest) {
     active: s.status === "active" && s.is_bookable !== false,
     // 能当帮手的：在职、不是后勤（学徒还没开放派单也可以跟台）
     canHelp: s.status === "active" && s.role !== "logistics",
+    // 拖单板按它把这周没单的临时工收起来（lib/share-move boardRows）
+    role: s.role ?? "chef",
   }))
 
   // 排班图上悄悄改的名单还欠谁一个通知（老板 2026-11-13：plan 的时候不发，最后点"通知改动"一起发）。

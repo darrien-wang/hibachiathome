@@ -276,6 +276,43 @@ export function weekHeads(days: BoardDay[]): Map<string, { heads: number; partie
   return out
 }
 
+/** day-map 返回的一位员工（role 见 lib/staff-roles：chef / apprentice / temp / logistics）。 */
+export type BoardChef = { id: string; name: string; active: boolean; canHelp: boolean; role?: string | null }
+
+/**
+ * 板上列哪些人（老板 2026-12-10「不可派的这些人需要隐藏掉」「sam 和 albert 是临时工 一般也需要隐藏」）：
+ * - 可派的人都列，这周没单也列（拖单要有格子可放）；
+ * - 不可派的人收起来，这周手上还有单也收——off 和 offParties 交给板子上面那一行写"还有几单"，单不会悄悄不见；
+ * - 临时工这周没单就收起来，有单照列。
+ * showAll（点"显示"）把收起来的都列回来。排序和饼图一样：这周人数多的在前，再按单数、派单顺序、名字。
+ */
+export function boardRows(
+  days: BoardDay[],
+  chefs: BoardChef[],
+  opts: { rotation: readonly string[]; showAll: boolean },
+): { rows: string[]; off: string[]; offParties: number; idleTemps: string[] } {
+  const totals = weekHeads(days)
+  const can = (c: BoardChef) => c.active && c.canHelp
+  const off = chefs.filter((c) => !can(c) && totals.has(c.id))
+  const idleTemps = chefs.filter((c) => can(c) && c.role === "temp" && !totals.has(c.id))
+  const hidden = new Set([...off, ...idleTemps].map((c) => c.id))
+  const rank = (c: BoardChef) => {
+    const i = opts.rotation.indexOf(c.name)
+    return i >= 0 ? i : opts.rotation.length
+  }
+  const heads = (c: BoardChef) => totals.get(c.id)?.heads ?? 0
+  const parties = (c: BoardChef) => totals.get(c.id)?.parties ?? 0
+  const order = (a: BoardChef, b: BoardChef) => heads(b) - heads(a) || parties(b) - parties(a) || rank(a) - rank(b) || a.name.localeCompare(b.name)
+  const ids = (list: BoardChef[]) => [...list].sort(order).map((c) => c.id)
+  const offIds = new Set(off.map((c) => c.id))
+  return {
+    rows: ids(chefs.filter((c) => (can(c) || totals.has(c.id)) && (opts.showAll || !hidden.has(c.id)))),
+    off: ids(off),
+    offParties: days.reduce((n, d) => n + d.stops.filter((s) => s.chefIds.some((id) => offIds.has(id))).length, 0),
+    idleTemps: ids(idleTemps),
+  }
+}
+
 /**
  * 未派那一格怎么成组：按这天的路线方案（日历地图里定下来的那版，没定就是"稳妥"）一条线一条线看，
  * 线上还缺人的单凑成一组（两台以上才算连台）。要两位师傅的单会在两条线上，各占一个空位；

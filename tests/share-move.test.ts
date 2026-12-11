@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { checkGroupMove, checkMove, clashesFor, teamsAfter, teamsAfterGroup, unassignedGroups, weekHeads, type BoardDay, type BoardStop } from "../lib/share-move"
+import { boardRows, checkGroupMove, checkMove, clashesFor, teamsAfter, teamsAfterGroup, unassignedGroups, weekHeads, type BoardChef, type BoardDay, type BoardStop } from "../lib/share-move"
 
 // 份额页拖单（老板 2026-11-14）：同一天换人，接不上的要让出来。
 
@@ -147,4 +147,45 @@ test("a group one person cannot run is blocked instead of half-assigned", () => 
   const d = day([stop("a", "17:00", []), stop("b", "17:30", [])])
   const c = checkGroupMove(d, { orderIds: ["a", "b"], from: null, to: "blu" }, ctx)
   assert.match(c.block ?? "", /跑不过来/)
+})
+
+// 板上列谁（老板 2026-12-10「不可派的这些人需要隐藏掉」「sam 和 albert 是临时工 一般也需要隐藏」）。
+const chef = (id: string, name: string, extra: Partial<BoardChef> = {}): BoardChef => ({ id, name, active: true, canHelp: true, role: "chef", ...extra })
+const crew = [
+  chef("blu", "Blu"),
+  chef("steven", "Steven"),
+  chef("bling", "Bling"),
+  chef("emliy", "Emliy", { active: false, canHelp: false, role: "apprentice" }),
+  chef("john", "John", { active: false, canHelp: false }),
+  chef("sam", "Sam", { role: "temp" }),
+  chef("albert", "Albert", { role: "temp" }),
+]
+const week = [day([stop("a", "12:00", ["blu"], { guests: 20 }), stop("b", "18:00", ["emliy"], { guests: 14 }), stop("c", "19:00", ["steven"], { guests: 21 })])]
+
+test("the board hides who cannot be dispatched, even with a party this week, and says what they still hold", () => {
+  const r = boardRows(week, crew, { rotation: ["Blu", "Steven"], showAll: false })
+  assert.deepEqual(r.rows, ["steven", "blu", "bling"], "John has nothing this week and was never listed; Emliy is now hidden too")
+  assert.deepEqual(r.off, ["emliy"])
+  assert.equal(r.offParties, 1)
+})
+
+test("temps are hidden in a week they have no party, and listed in a week they do", () => {
+  const idle = boardRows(week, crew, { rotation: [], showAll: false })
+  assert.deepEqual(idle.idleTemps, ["albert", "sam"])
+  assert.ok(!idle.rows.includes("sam") && !idle.rows.includes("albert"))
+  const busy = boardRows([day([stop("a", "12:00", ["sam"], { guests: 8 })])], crew, { rotation: [], showAll: false })
+  assert.ok(busy.rows.includes("sam"), "Sam works this week: his row is back")
+  assert.deepEqual(busy.idleTemps, ["albert"])
+})
+
+test("showing all lists them again, sorted with everyone by the week's heads", () => {
+  const r = boardRows(week, crew, { rotation: ["Blu", "Steven"], showAll: true })
+  assert.deepEqual(r.rows, ["steven", "blu", "emliy", "albert", "bling", "sam"], "nobody's heads beyond that: by name")
+  assert.deepEqual(r.off, ["emliy"], "still reported as hidden-by-default")
+})
+
+test("a chef with no party this week keeps his row: the board needs a cell to drop on", () => {
+  const r = boardRows([], crew, { rotation: [], showAll: false })
+  assert.deepEqual(r.rows, ["bling", "blu", "steven"])
+  assert.equal(r.offParties, 0)
 })
