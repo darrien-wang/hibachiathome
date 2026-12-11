@@ -25,16 +25,20 @@ async function isAuthorized(request: NextRequest): Promise<boolean> {
 // pretends to be paid, and the customer pays on the day.
 // "airbnb": a party booked and paid in full on Airbnb Services (D-1117-01, leads SKILL §7). Airbnb keeps
 // the guest's phone and email to itself, so neither is needed - the Airbnb confirmation code stands in as
-// the contact key. The amount is the Airbnb booking total (what the guest paid, before Airbnb's 15%), so the
-// order goes in paid in full; the notes and the prep note say so, which is what keeps the pay link, the
-// chef's "collect at the end" and our emails away from an Airbnb guest (2026-11-21, the first booking).
+// the contact key. The amount is what Airbnb pays us - the Total on Airbnb's reservation page, its 15%
+// already off (owner 2026-12-10 「以后airbnb的invoice也要按照实际到手」) - so the order goes in paid in full at
+// the payout; whoever enters the menu puts the rest of the menu price on as a "Special rate" line, and the
+// partner settlement counts this payment as ours (lib/partner-settlement.ts). Nothing the customer or a
+// partner reads says Airbnb (「我不希望有airbnb的标记…这样外包公司就不知道我们的渠道了」): orders.notes is
+// printed on the invoice, so the paid-on-Airbnb line goes to internal_notes (desk's AIRBNB_PAID reads it
+// there), and the prep note says paid in full without naming the platform.
 const CHANNELS = ["venmo", "zelle", "cash", "other", "none", "airbnb"] as const
 type Channel = (typeof CHANNELS)[number]
 
 const AIRBNB_CODE = /^[A-Z0-9]{6,12}$/
 // Tips (owner 2026-11-21 「小费需要提一下 这个不包括师傅的小费 一般建议20%」): the desk tells the guest once in
 // Airbnb messages, as the guest's choice - a mandatory fee would have to be in the Airbnb price (help 2799).
-const AIRBNB_PREP_NOTE = "Airbnb 单：客人已在 Airbnb 付清，现场不收钱，不发付款链接。小费不含在 Airbnb 价里，我们在 Airbnb 消息里跟客人说过（建议 20%，客人自愿），现场不用再提，客人给就收。"
+const AIRBNB_PREP_NOTE = "客人已在网上付清，现场不收钱，不发付款链接。小费不含在价里，我们跟客人说过（建议 20%，客人自愿），现场不用再提，客人给就收。"
 
 function dollars(amount: number): string {
   return Number.isInteger(amount) ? String(amount) : amount.toFixed(2)
@@ -145,7 +149,7 @@ export async function POST(request: NextRequest) {
       notes: noCard
         ? "No card needed to hold the date; the total is paid at the party." // the customer reads the notes
         : airbnb
-          ? `Airbnb Services · ${airbnbCode} · 已在 Airbnb 付清 $${dollars(amount)}` // desk's AIRBNB_PAID reads this
+          ? undefined // printed on the invoice: the Airbnb line goes to internal_notes below
           : `Deposit confirmed manually via ${channel} in the order workbench.`,
     },
     payment: {
@@ -182,19 +186,23 @@ export async function POST(request: NextRequest) {
   // Best-effort linkage + audit; the order itself is already created above.
   const supabase = createServerSupabaseClient()
   if (supabase && orderId) {
-    const { data: existing } = await supabase.from("orders").select("source_metadata, prep_note").eq("id", orderId).maybeSingle()
+    const { data: existing } = await supabase.from("orders").select("source_metadata, prep_note, internal_notes").eq("id", orderId).maybeSingle()
     const mergedMetadata = {
       ...((existing?.source_metadata as Record<string, unknown>) ?? {}),
       manual_deposit: true,
       deposit_channel: channel,
       operator,
       ...(proofUrl ? { deposit_proof_url: proofUrl } : {}),
-      ...(airbnb ? { airbnb_code: airbnbCode } : {}),
+      ...(airbnb ? { airbnb_code: airbnbCode, airbnb_payout_cents: amountCents } : {}),
       ...(leadId ? { lead_id: leadId, lead_link_method: "manual_deposit_confirm", lead_linked_at: nowIso } : {}),
     }
     // An Airbnb party's prep note starts with the paid-on-Airbnb line (SKILL §7); a note already there stays.
     const prepNote = airbnb && !String(existing?.prep_note ?? "").trim() ? { prep_note: AIRBNB_PREP_NOTE } : {}
-    await supabase.from("orders").update({ source_metadata: mergedMetadata, ...prepNote }).eq("id", orderId)
+    // Staff-only record of the Airbnb booking (desk's AIRBNB_PAID reads "Airbnb Services"); a line already there stays.
+    const paidLine = airbnb ? `Airbnb Services · ${airbnbCode} · 已在 Airbnb 付清，到手 $${dollars(amount)}` : ""
+    const internalNow = String(existing?.internal_notes ?? "").trim()
+    const internalNote = paidLine && !internalNow.includes(paidLine) ? { internal_notes: internalNow ? `${internalNow}\n${paidLine}` : paidLine } : {}
+    await supabase.from("orders").update({ source_metadata: mergedMetadata, ...prepNote, ...internalNote }).eq("id", orderId)
     await supabase.from("order_events").insert({
       order_id: orderId,
       actor: `admin:${operator}`,

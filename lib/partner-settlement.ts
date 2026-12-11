@@ -4,8 +4,10 @@
 // 一单怎么算（老板 11-18「我们拿营业额的 30%，30% 也包括路费」）：
 //   订单总价 total  = orders.quoted_total_cents（现金价，含路费，不含小费）
 //   我们拿   cut    = total × rate（默认 30%，公司可以改，单子上按指派那一刻的比例）
-//   钱在我们手上 collected = 只有刷卡（Stripe，扣掉退款）。老板 11-23：「Zelle、现金也是合作方收」——
-//                     线下登记的现金 / Zelle / 其他、还没登记的尾款，都按在合作方手上算。
+//   钱在我们手上 collected = 刷卡（Stripe，扣掉退款），加上 Airbnb 打给我们的钱（押金确认里收款方式选
+//                     Airbnb 的那笔，transaction_ref "airbnb:<确认码>"；记的是到手价，老板 12-10「按到手的分」）。
+//                     老板 11-23：「Zelle、现金也是合作方收」——线下登记的现金 / Zelle / 其他、还没登记的尾款，
+//                     都按在合作方手上算。
 //   净额     net    = collected − cut
 //                     > 0：钱多在我们这，我们付给合作方（payable）
 //                     < 0：钱在合作方那，他们付我们（receivable）
@@ -27,16 +29,18 @@ const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.ro
 /** A payment the customer actually made (not a card-on-file hold, not refunded away). */
 const counts = (p: PartnerPaymentRow) => (p.status === "paid" || p.status === "refunded") && p.type !== "card_on_file" && p.transaction_ref !== "manual:no_card"
 const kept = (p: PartnerPaymentRow) => (p.status === "refunded" && p.refunded_amount_cents == null ? 0 : Math.max(0, n(p.amount_cents) - n(p.refunded_amount_cents)))
-const isCard = (p: PartnerPaymentRow) => p.provider === "stripe"
+/** Paid in full on Airbnb: Airbnb pays the payout to us, never to the partner (deposit-confirm writes "airbnb:<code>"). */
+const isAirbnbPayout = (p: PartnerPaymentRow) => typeof p.transaction_ref === "string" && p.transaction_ref.startsWith("airbnb:")
+const inOurHands = (p: PartnerPaymentRow) => p.provider === "stripe" || isAirbnbPayout(p)
 
-/** Money from this order that is in our hands: card payments only (Zelle and cash go to the partner). */
+/** Money from this order that is in our hands: card payments and the Airbnb payout (Zelle and cash go to the partner). */
 export function collectedByUs(payments: PartnerPaymentRow[]): number {
-  return payments.filter((p) => counts(p) && isCard(p)).reduce((a, p) => a + kept(p), 0)
+  return payments.filter((p) => counts(p) && inOurHands(p)).reduce((a, p) => a + kept(p), 0)
 }
 
 /** Offline payments registered in the workbench (cash / Zelle / other) - the partner received them. */
 export function paidToPartner(payments: PartnerPaymentRow[]): number {
-  return payments.filter((p) => counts(p) && !isCard(p)).reduce((a, p) => a + kept(p), 0)
+  return payments.filter((p) => counts(p) && !inOurHands(p)).reduce((a, p) => a + kept(p), 0)
 }
 
 export const ourCut = (totalCents: number, rateBps: number) => Math.round((Math.max(0, n(totalCents)) * Math.min(10000, Math.max(0, n(rateBps)))) / 10000)

@@ -25,6 +25,18 @@ test("collected · refunds come off, card-on-file holds never count", () => {
   assert.equal(collectedByUs([pay({ status: "pending", amount_cents: 9000 })]), 0)
 })
 
+test("collected · the Airbnb payout is ours: Jesse $509.15 at 30% → we pay JustOne $356.40 (owner 2026-12-10)", () => {
+  const pays = [pay({ provider: "other", type: "deposit", amount_cents: 50915, transaction_ref: "airbnb:TAQZYB4R" })]
+  assert.equal(collectedByUs(pays), 50915)
+  assert.equal(paidToPartner(pays), 0)
+  const l = partnerLine(50915, 3000, collectedByUs(pays))
+  assert.equal(l.cutCents, 15275)
+  assert.equal(l.netCents, 35640)
+  assert.equal(netText("JustOne Hibachi", l.netCents), "我们付 JustOne Hibachi $356.40")
+  // Only the airbnb: prefix counts - an "other" deposit is still the partner's.
+  assert.equal(collectedByUs([pay({ provider: "other", type: "deposit", amount_cents: 9000, transaction_ref: "manual:other" })]), 0)
+})
+
 test("line · Michele: $732.30 all paid to the partner → they pay us 30% = $219.69", () => {
   const l = partnerLine(73230, 3000, 0)
   assert.equal(l.cutCents, 21969)

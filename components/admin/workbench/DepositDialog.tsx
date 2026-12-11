@@ -14,7 +14,8 @@ import { digits10, displayName, isPlaceholderName, type LeadRow } from "./helper
 // "venmo" / "zelle" = paid to the chef directly (D-1006-07, 2026-10-06) or an old order;
 // the business accounts themselves are internal payout rails and are never given to a customer.
 // "airbnb" = booked and paid in full on Airbnb Services (D-1117-01): no phone or email (Airbnb keeps them),
-// the confirmation code instead; the amount is the Airbnb booking total, so the order goes in paid in full.
+// the confirmation code instead; the amount is what Airbnb pays us (the Total on Airbnb's reservation page,
+// 15% already off - owner 2026-12-10 「invoice 按照实际到手」), so the order goes in paid in full at the payout.
 const CHANNELS = [
   ["cash", "现金"],
   ["venmo", "Venmo（给师傅）"],
@@ -64,7 +65,7 @@ export function DepositDialog({
       return
     }
     if (!(Number(amount) > 0)) {
-      setMsg(isAirbnb ? "填 Airbnb 订单总额（客人付的数，Airbnb 扣 15% 之前）" : "填实际收到的金额（发票系统不收 $0 的押金流水）")
+      setMsg(isAirbnb ? "填 Airbnb 到手金额（Airbnb 订单页上写的 Total，已经扣掉 15%）" : "填实际收到的金额（发票系统不收 $0 的押金流水）")
       return
     }
     setBusy(true)
@@ -130,7 +131,7 @@ export function DepositDialog({
           <Field label="小孩">
             <input className="input" type="number" min={0} value={kids} onChange={(e) => setKids(e.target.value)} />
           </Field>
-          <Field label={isAirbnb ? "Airbnb 订单总额 $（扣 15% 之前）" : "押金金额 $"}>
+          <Field label={isAirbnb ? "Airbnb 到手金额 $（订单页上的 Total，已扣 15%）" : "押金金额 $"}>
             <input className="input" type="number" step="0.01" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} />
           </Field>
           <Field label="收款方式">

@@ -251,7 +251,7 @@ export default function PartnersTab({ adminKey, isMobile, onOpenOrder, initial }
             <span>
               我们拿 {money(line.cutCents)} {rateBtn}
             </span>
-            <span style={{ color: "var(--color-neutral-600)" }}>刷卡已收 {money(line.collectedCents)}</span>
+            <span style={{ color: "var(--color-neutral-600)" }}>我们已收 {money(line.collectedCents)}</span>
           </div>
           <span />
           {net}
@@ -271,7 +271,7 @@ export default function PartnersTab({ adminKey, isMobile, onOpenOrder, initial }
         <span className="r" style={{ whiteSpace: "nowrap" }}>
           {money(line.cutCents)} {rateBtn}
         </span>
-        <span className="r" title="客人刷卡付给我们的钱（Zelle、现金都是合作方收）" style={{ whiteSpace: "nowrap", color: line.collectedCents ? undefined : "var(--color-neutral-600)" }}>
+        <span className="r" title="在我们手上的钱：客人刷卡付的、Airbnb 打给我们的到手价（Zelle、现金都是合作方收）" style={{ whiteSpace: "nowrap", color: line.collectedCents ? undefined : "var(--color-neutral-600)" }}>
           {money(line.collectedCents)}
         </span>
         <span className="r">{net}</span>
@@ -288,7 +288,7 @@ export default function PartnersTab({ adminKey, isMobile, onOpenOrder, initial }
         <span>合作公司</span>
         <span className="r">总价</span>
         <span className="r">我们拿</span>
-        <span className="r">刷卡已收</span>
+        <span className="r">我们已收</span>
         <span className="r">净额</span>
       </div>
     )
