@@ -71,7 +71,9 @@ const PROTEIN_LABELS: Record<string, string> = {
   ribeye: "Ribeye 肋眼",
 }
 export const FRIED_RICE = { adult: 8, child: 4 } // oz 熟饭
-const SALAD = { adult: 1, child: 0.5 } // 份
+// 沙拉按重量（老板 2026-12-11：一份 1.2 oz，「备货单统一更新一下」）：每人 1.2 oz，小孩一半。原来记「份」（1 份 = 1 oz），
+// 备货、采购、全量单一律写磅。发票仓库 lib/pricing.ts SIDE_PORTIONS 同一天改（份量表两边镜像）。
+export const SALAD = { adult: 1.2, child: 0.6 } // oz
 // 蔬菜（2026-09-22 用户定）：总量每人 4–5oz 左右（净重）。厨师备料单原来按 4oz，10-11 起和这里同一套；
 // 备货、占用一律按 5oz 算（老板 2026-09-30："按 5 oz 算吧"）——宁多勿少。
 // 四样怎么分见下面的 VEGE_MIX。
@@ -164,6 +166,8 @@ function alt(id: string, qty: number, unit: string): string | undefined {
   // 肋眼没有固定包装规格，按重量买（份量同西冷 4.5 oz，宁多勿少走 BUFFER）
   if (id === "ribeye") return `≈ ${r1(qty / 16)} lb，买 ${halfLbUp((qty * BUFFER) / 16)} lb`
   if (id === "edamame") return `1 份 = 1 袋（12oz），带 ${Math.ceil(qty)} 袋`
+  // 沙拉按磅（老板 2026-12-11；生鲜采购只写磅、不写袋，12-03 定）：不到 1 lb 也写磅。
+  if (id === "salad" && unit === "oz") return `≈ ${Math.max(0.1, r1(qty / 16))} lb，买 ${halfLbUp(qty / 16)} lb`
   if (id === "salmon") return `≈ ${r1(qty / 4)} 份，买 ${Math.max(1, Math.ceil((qty * BUFFER) / SALMON_PACK_OZ))} 盒（Costco 三文鱼整片 ≈2.57lb/盒）`
   if (id === "shrimp") return `买 ${Math.max(1, Math.ceil((qty * BUFFER) / SHRIMP_PER_BAG))} 袋（16/20 规格，1 袋 ≈ 32–40 只，按 ${SHRIMP_PER_BAG} 算）`
   if (id === "eggs") return `带 ${Math.ceil(qty * BUFFER) + 1} 个（combo 装 2 盒一提 = 36 个，要 ${Math.max(1, Math.ceil((qty * BUFFER + 1) / EGGS_PER_BOX))} 提）`
@@ -348,7 +352,7 @@ export function orderPrep(
   const rice = r1(baseA * FRIED_RICE.adult + baseK * FRIED_RICE.child)
   if (rice > 0) items.push({ id: "fried_rice", label: "Fried Rice 熟饭", qty: rice, unit: "oz", alt: alt("fried_rice", rice, "oz"), group: "pantry" })
   const salad = r1(baseA * SALAD.adult + baseK * SALAD.child)
-  if (salad > 0) items.push({ id: "salad", label: "Salad 沙拉菜", qty: salad, unit: "份", group: "produce" })
+  if (salad > 0) items.push({ id: "salad", label: "Salad 沙拉菜", qty: salad, unit: "oz", alt: alt("salad", salad, "oz"), group: "produce" })
   const vege = baseA * VEGE_OZ.adult + baseK * VEGE_OZ.child
   if (vege > 0) {
     items.push({
@@ -512,7 +516,7 @@ export const BUY_UNITS: Record<string, BuyUnit> = {
   onion: { per: 12, noun: "个", desc: "炒饭也用，能囤" },
   carrots: { per: 32, noun: "袋", desc: "2lb 袋" },
   eggs: { per: 1, noun: "个", desc: "combo 2 盒一提 = 36 个", big: { noun: "提", count: 36 } },
-  salad: { per: 48, noun: "袋", desc: "RD 3lb 袋 = 48 份" },
+  salad: { per: 16, noun: "lb", desc: "按磅买，每人 1.2 oz（小孩一半）" },
   lime: { per: 1, noun: "个", desc: "配海鲜，每 10 人半个" },
   // 冻品 · 前菜 · 面
   gyoza: { per: 1, noun: "个", desc: "46.5oz 袋 ≈ 40 个", big: { noun: "袋", count: 40 } },
@@ -564,7 +568,7 @@ export function perServing(id: string, unit: string): number | null {
   const p = PROTEIN_PORTIONS[id]
   if (p) return p.unit === unit ? p.adult : null
   if (id === "fried_rice" && unit === "oz") return FRIED_RICE.adult
-  if (id === "salad") return SALAD.adult
+  if (id === "salad" && unit === "oz") return SALAD.adult
   if (id === "eggs") return 1
   const v = VEGE_MIX.find((x) => x.id === id)
   if (v && unit === "oz") return VEGE_OZ.adult * v.ratio
@@ -605,7 +609,7 @@ export function basisOf(id: string): string | null {
   const mix = VEGE_MIX.find((v) => v.id === id)
   if (mix) return `蔬菜毛重每人 ${VEGE_OZ.adult} oz 里占 ${Math.round(mix.ratio * 100)}%（每人约 ${r1(VEGE_OZ.adult * mix.ratio)} oz）`
   if (id === "fried_rice") return `每人 ${FRIED_RICE.adult} oz 熟饭，小孩 ${FRIED_RICE.child}`
-  if (id === "salad") return `每人 ${SALAD.adult} 份（约 1 oz），小孩一半`
+  if (id === "salad") return `每人 ${SALAD.adult} oz，小孩一半`
   if (id === "eggs") return "每人 1 个"
   if (id === "noodles") return `点了面的每人 ${NOODLE_PORTION.adult} oz 熟面（小孩 ${NOODLE_PORTION.child}），按干面 = 熟面 ÷ ${NOODLE_COOKED_PER_DRY}`
   if (id === "gyoza") return `加购一盘 ${PORTION_POLICY.gyozaPcs} 个；送的每人 1 个`

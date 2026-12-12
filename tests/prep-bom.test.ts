@@ -1,9 +1,10 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { BUY_UNITS, aggregatePrep, basisOf, orderPrep, setupCountsOf } from "../lib/prep-bom"
+import { BUY_UNITS, SALAD, aggregatePrep, basisOf, orderPrep, perServing, setupCountsOf } from "../lib/prep-bom"
 import { tableChairCents } from "../lib/chef-pay"
 import { STOCK_UNITS } from "../lib/pantry"
+import { itemDef, toBase } from "../lib/stocktake"
 
 // A party where everyone has steak: `adults` adult servings, `kids` kid servings.
 const steakLine = (adults: number, kids = 0) => {
@@ -198,4 +199,33 @@ test("prep · every stocked protein is kept in the unit the list asks for, or �
   const lines = orderPrep(inv as never, "2026-11-28T00:00:00Z", 0, 0).items.filter((i) => i.group === "protein" && i.id in STOCK_UNITS)
   assert.ok(lines.some((i) => i.id === "scallops"))
   for (const i of lines) assert.equal(STOCK_UNITS[i.id], i.unit, i.id)
+})
+
+// 沙拉按重量（老板 2026-12-11：一份 1.2 oz，「备货单统一更新一下」）：每人 1.2 oz、小孩一半，备货和采购写磅，
+// 不写袋（12-03：生鲜采购只写磅）。发票仓库 lib/pricing.ts SIDE_PORTIONS 同一天改。
+const saladOf = (adults: number, kids = 0) => {
+  const inv = { mode: "quick", adultCount: adults, childCount: kids, quickCountItems: [{ itemId: "steak", category: "protein", qty: adults, childQty: kids }] }
+  return orderPrep(inv as never, "2026-12-11T00:00:00Z", adults, kids).items.find((i) => i.id === "salad")
+}
+
+test("prep · salad is weighed: 1.2 oz an adult, 0.6 a kid, written in lb (owner, 2026-12-11)", () => {
+  assert.deepEqual(SALAD, { adult: 1.2, child: 0.6 })
+  const thirty = saladOf(30)
+  assert.deepEqual([thirty?.qty, thirty?.unit, thirty?.alt], [36, "oz", "≈ 2.3 lb，买 2.5 lb"]) // 36 oz x 1.1 = 2.475 lb -> half a pound up
+  assert.deepEqual([saladOf(21, 4)?.qty, saladOf(21, 4)?.alt], [27.6, "≈ 1.7 lb，买 2 lb"])
+  assert.equal(saladOf(7)?.alt, "≈ 0.5 lb，买 1 lb", "under a pound is still pounds")
+  // A day's total is recomputed on the sum, like the rice.
+  assert.equal(aggregatePrep([thirty!, saladOf(25)!]).find((i) => i.id === "salad")?.alt, "≈ 4.1 lb，买 5 lb") // 66 oz x 1.1 = 4.54 lb
+  assert.deepEqual(BUY_UNITS.salad, { per: 16, noun: "lb", desc: "按磅买，每人 1.2 oz（小孩一半）" }, "bought by the pound, no bag count")
+  assert.equal(basisOf("salad"), "每人 1.2 oz，小孩一半")
+  assert.equal(perServing("salad", "oz"), 1.2)
+})
+
+test("prep · salad stock is kept in oz, the unit the list asks for; the old 份 was 1 oz, so the numbers on hand stay", () => {
+  assert.equal(STOCK_UNITS.salad, saladOf(10)?.unit)
+  const def = itemDef("salad")
+  assert.ok(def)
+  assert.equal(def.ozPerBase, 1)
+  assert.equal(def.perGuest, 1.2)
+  assert.equal(toBase(def, 3, "lb"), 48, "an RD bag of 3 lb is 48 oz on hand")
 })

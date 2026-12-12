@@ -50,7 +50,7 @@ KEY=$(grep '^ADMIN_DASH_KEY=' "D:/desktop/RealHibachi/realhibachi-marketing/.env
 | SHRP P&D 16-20 | `shrimp` | pcs |
 | Scallops（10/20） | `scallops` | pcs（按个，11-28 起） |
 | Zucchini / Broccoli / Onion / Carrots | 各自 | oz |
-| Spring Mix / Spinach / Salad Blend | `salad` | 份 |
+| Spring Mix / Spinach / Salad Blend | `salad` | oz（12-11 起；原来记「份」，1 份 = 1 oz） |
 | 鸡蛋 | `eggs` | 个 |
 | Tai Pei Potstickers | `gyoza` | pcs |
 | Tai Pei Egg Rolls | `spring_rolls` | pcs |
@@ -68,7 +68,7 @@ KEY=$(grep '^ADMIN_DASH_KEY=' "D:/desktop/RealHibachi/realhibachi-marketing/.env
 **换算表**在 `lib/pantry.ts` 的 `PACK_NOTES`，改了那里这里也要跟着改。要点：
 
 - 1 lb = 16 oz；酱料 1 fl oz ≈ 2 tbsp；1 gal = 256 tbsp；Yum Yum 16oz 瓶 = 8 人份、姜汁酱 16oz 瓶 = 16 人份（09-24 定）
-- 沙拉菜 1 份 = **1 oz**，RD 3 lb 袋 = 48 份；炒饭料 = 冻青豆胡萝卜（不是调味粉！），RD 12 oz 包 ≈ 30 人份，入库 1 包 = 24 tbsp；豆腐 16oz 盒 ≈ 3 人份；炒面用 pasta，RD 10 lb/箱；毛豆 12oz 袋 = **1 份**（09-24 定：份=袋，点几份带几袋；沙拉仍是老板定的）
+- 沙拉菜按 **oz** 记（老板 12-11：每人 1.2 oz、小孩一半；原来的 1 份 = 1 oz，在库的数不用换），RD 3 lb 袋 = 48 oz；炒饭料 = 冻青豆胡萝卜（不是调味粉！），RD 12 oz 包 ≈ 30 人份，入库 1 包 = 24 tbsp；豆腐 16oz 盒 ≈ 3 人份；炒面用 pasta，RD 10 lb/箱；毛豆 12oz 袋 = **1 份**（09-24 定：份=袋，点几份带几袋）
 - 煎饺 46.5oz ≈ 40 个、春卷 24.5oz ≈ 8 个、黄油 1 盒 = 2 根 × 8oz = 32 tbsp（每人 0.5 oz，按根带，09-24 定）
 - 虾 16/20：1 袋 ≈ 32–40 只（16/20 规格，采购按 32 算；老板 10-24 更正，原来记的 43 只作废）；龙虾尾 1 盒 = 2 只；带子 10/20 规格、**按个**入库，每人 6 个、小孩 3 个（老板 11-28；原来每人 4 个 ≈ 4 oz、RD 5 lb/袋 ≈ 20 人份作废，一袋多少个还没给：袋上印了个数用印的，没印就数）；鸡蛋 combo 装 2 盒一提 = 36 个（一起买）；清酒 1 箱 = 18 L
 - 三文鱼现在买**分装好的**，按**个**入库：1 个 = 2 份 = **8 oz**（09-30 老板定；原来 Marketside 2lb 真空袋 = 5 块、入库 1 袋 = 32 oz 的口径作废）
@@ -120,7 +120,7 @@ KEY=$(grep '^ADMIN_DASH_KEY=' "D:/desktop/RealHibachi/realhibachi-marketing/.env
 
 ```bash
 # 盘点：把某个食材的在库改成实际数
-{"action":"set_pantry","item_key":"salad","qty":27}          # POST /api/admin/prep
+{"action":"set_pantry","item_key":"salad","qty":27}          # POST /api/admin/prep（沙拉 27 oz）
 # 装备盘点（桌椅桌布餐具气罐）
 {"action":"set_stock","item_key":"chairs","qty":30}          # POST /api/admin/prep
 # 办完之后扣当天用量（按日期幂等，扣不出负数）

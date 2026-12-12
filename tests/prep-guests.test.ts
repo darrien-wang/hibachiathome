@@ -28,7 +28,7 @@ const BASE_IDS = ["fried_rice", "salad", "mixed_vege", "eggs", "oil", "garlic_bu
 test("prep guests · none: rice, vegetables and salad for the 15 booked, exactly as before", () => {
   const p = prepOf()
   assert.equal(qty(p, "fried_rice"), 120)
-  assert.equal(qty(p, "salad"), 15)
+  assert.equal(qty(p, "salad"), 18) // oz，每人 1.2 oz（老板 2026-12-11）
   assert.ok((qty(p, "mixed_vege") ?? 0) < (qty(twentyBooked(), "mixed_vege") ?? 0))
   assert.equal(qty(p, "eggs"), 15)
   assert.deepEqual(p.base, { adults: 15, kids: 0 })
@@ -40,7 +40,7 @@ test("prep guests · 20 promised on 15 booked: the base food for 20; proteins, l
   const plain = prepOf()
   const p = prepOf({ prepGuests: 20 })
   assert.equal(qty(p, "fried_rice"), 160)
-  assert.equal(qty(p, "salad"), 20)
+  assert.equal(qty(p, "salad"), 24)
   // Raw vegetables to buy for 20 (5 oz net a guest), the same as for a party of 20.
   assert.equal(qty(p, "mixed_vege"), qty(twentyBooked(), "mixed_vege"))
   assert.equal(qty(p, "eggs"), 20)
@@ -75,7 +75,7 @@ test("prep guests · the guests over the booking are adults; kids stay kids (10 
   const p = orderPrep(inv({ adultCount: 10, childCount: 5, prepGuests: 20 }) as never, "2026-11-19T18:00:00Z", 10, 5)
   assert.deepEqual(p.base, { adults: 15, kids: 5 })
   assert.equal(qty(p, "fried_rice"), 15 * 8 + 5 * 4)
-  assert.equal(qty(p, "salad"), 17.5)
+  assert.equal(qty(p, "salad"), 21) // 15 x 1.2 + 5 x 0.6
   assert.deepEqual(p.prepFor, { guests: 20, booked: 15 })
 })
 

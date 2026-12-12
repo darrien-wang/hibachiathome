@@ -24,7 +24,7 @@ export const STOCK_UNITS: Record<string, string> = {
   gyoza: "pcs",
   spring_rolls: "pcs",
   edamame: "份",
-  salad: "份",
+  salad: "oz", // 2026-12-11 起按重量（原来记「份」，1 份 = 1 oz，在库的数不用换）
   // 蛋、调料
   eggs: "个",
   lime: "pcs",
@@ -111,7 +111,7 @@ export const stockLabel = (key: string) => STOCK_LABELS[key] ?? key
 /** 采购包装 → 基准单位的常用换算，录收据时给我自己对照用。 */
 export const PACK_NOTES = [
   "1 lb = 16 oz；1 fl oz 酱料 ≈ 2 tbsp",
-  "沙拉菜 1 份 = 1 oz；现在走 RD 3 lb 袋 = 48 份（09-24 定，Walmart 16oz 盒只应急）",
+  "沙拉菜按 oz 记（2026-12-11 起，每人 1.2 oz、小孩一半；原来的 1 份 = 1 oz）；RD 3 lb 袋 = 48 oz（09-24 定，Walmart 16oz 盒只应急）",
   "虾 16/20：1 袋 ≈ 32–40 只（16/20 规格，采购按 32 算；老板 10-24 更正，09-24 记的 43 只作废）；龙虾尾 1 盒 = 2 只；带子 10/20 规格，按个记，每人 6 个、小孩 3 个（老板 11-28；原来每人 4 个 ≈ 4 oz、RD 5 lb/袋 ≈ 20 人份的口径作废，一袋多少个等老板给实数）；鸡蛋 combo 装 2 盒一提 = 36 个（一起买，09-24 定）",
   "西兰花 32oz 袋；胡萝卜 12oz 袋；三文鱼买分装好的、按个记：1 个 = 2 份 = 8 oz（09-30 定，原 Marketside 2lb 袋 = 5 块作废）；豆腐 16oz 盒 ≈ 3 人份（09-24 定）；炒面用 pasta，RD 10 lb/箱（09-24 定）",
   "黄油每人 0.5 oz；1 根 = 8 oz = 16 tbsp（最小携带单位），1 盒 = 2 根 = 32 tbsp（30 人场 ≈ 1 盒，用户 09-24 定）→ 记进 garlic_butter",

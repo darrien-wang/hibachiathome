@@ -9,7 +9,7 @@
 // 一样东西可以记好几行：
 //   整包：选一个规格 × 几包（毛豆 12oz/包 × 4 + 16oz/包 × 2）。规格分系统自带的和师傅自己加的（stock_specs，加了就能用）。
 //   散的：拆开了的，称重（lb / oz）或者数个数（虾几只、龙虾几条）。
-// 每行最后都换算成库存基准单位（lib/pantry.ts STOCK_UNITS：肉菜按 oz、虾按只、带子和前菜按个、沙拉毛豆按份）。
+// 每行最后都换算成库存基准单位（lib/pantry.ts STOCK_UNITS：肉菜和沙拉按 oz、虾按只、带子和前菜按个、毛豆按份）。
 
 import { STOCK_UNITS } from "@/lib/pantry"
 
@@ -54,7 +54,7 @@ export const STOCK_ITEMS: StockItemDef[] = [
   { key: "steak", codes: ["st", "steak", "牛", "牛肉", "牛排", "西冷"], label: "牛肉", en: "Steak", group: "meat", ozPerBase: 1, looseBy: "weight", perGuest: 4.5, specs: [{ id: "b:steak:costco", label: "Costco 一盒 ≈3.2 lb", amount: 3.2, unit: "lb" }] },
   { key: "filet_mignon", codes: ["fm", "filet", "菲力"], label: "菲力", en: "Filet Mignon", group: "meat", ozPerBase: 1, looseBy: "weight", perGuest: 4.5, specs: [{ id: "b:filet:costco", label: "Costco 一盒 ≈2.3 lb", amount: 2.3, unit: "lb" }] },
   // —— 菜 ——
-  { key: "salad", codes: ["salad", "沙拉", "沙拉菜"], label: "沙拉", en: "Salad", group: "veg", ozPerBase: 1, looseBy: "weight", perGuest: 1, specs: [{ id: "b:salad:3lb", label: "RD 一袋 3 lb", amount: 3, unit: "lb" }] },
+  { key: "salad", codes: ["salad", "沙拉", "沙拉菜"], label: "沙拉", en: "Salad", group: "veg", ozPerBase: 1, looseBy: "weight", perGuest: 1.2, specs: [{ id: "b:salad:3lb", label: "RD 一袋 3 lb", amount: 3, unit: "lb" }] },
   { key: "zucchini", codes: ["zucchini", "zuc", "西葫芦"], label: "西葫芦", en: "Zucchini", group: "veg", ozPerBase: 1, piece: { noun: "根", base: 11 }, looseBy: "piece", specs: [] },
   { key: "broccoli", codes: ["broccoli", "bro", "西兰花"], label: "西兰花", en: "Broccoli", group: "veg", ozPerBase: 1, looseBy: "weight", specs: [{ id: "b:broccoli:32", label: "一袋 32 oz", amount: 32, unit: "oz" }] },
   // —— 冷冻 ——

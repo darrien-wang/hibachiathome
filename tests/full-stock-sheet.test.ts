@@ -40,7 +40,7 @@ test("纸上只写 lb 和 each（老板 2026-12-09）", () => {
   assert.equal(fullAmount({ id: "tofu", qty: 10, unit: "oz", group: P }), "0.6 lb")
   assert.equal(fullAmount({ id: "eggs", qty: 257, unit: "个", group: R }), "257 each")
   assert.equal(fullAmount({ id: "lime", qty: 13.5, unit: "pcs", group: R }), "14 each")
-  assert.equal(fullAmount({ id: "salad", qty: 248, unit: "份", group: R }), "15.5 lb")
+  assert.equal(fullAmount({ id: "salad", qty: 297.6, unit: "oz", group: R }), "18.6 lb") // 248 人 x 1.2 oz（老板 2026-12-11）
   assert.equal(fullAmount({ id: "gyoza", qty: 112, unit: "pcs", group: F }), "8.1 lb")
   assert.equal(fullAmount({ id: "spring_rolls", qty: 107, unit: "pcs", group: F }), "107 each")
   assert.equal(fullAmount({ id: "edamame", qty: 9, unit: "份", group: F }), "6.8 lb")
@@ -55,6 +55,7 @@ test("每行写够几份，拿来和人数对（老板 2026-12-09）", () => {
   assert.equal(fullServings({ id: "fried_rice", qty: 1981, unit: "oz", group: "pantry" }), 248)
   assert.equal(fullServings({ id: "ginger_sauce", qty: 1028, unit: "tbsp", group: "pantry" }), 257)
   assert.equal(fullServings({ id: "zucchini", qty: 1189, unit: "oz", group: "produce" }), 248)
+  assert.equal(fullServings({ id: "salad", qty: 297.6, unit: "oz", group: "produce" }), 248)
   assert.equal(fullServings({ id: "lime", qty: 14, unit: "pcs", group: "produce" }), null)
   assert.equal(fullServings({ id: "chairs", qty: 10, unit: "把", group: "setup" }), null)
   const html = fullStockSheetHtml("2026-11-28", [party([{ id: "steak", label: "Steak 牛排", qty: 45, unit: "oz", group: "protein" }])])

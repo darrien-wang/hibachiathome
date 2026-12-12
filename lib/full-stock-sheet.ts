@@ -41,7 +41,7 @@ export function fullAmount(it: Pick<PrepItem, "id" | "qty" | "unit" | "group">):
   if (id === "shrimp" && unit === "pcs") return lb((qty / SHRIMP_PER_LB) * 16)
   if (id === "scallops" && unit === "pcs") return lb((qty / SCALLOPS_PER_LB) * 16)
   if (id === "gyoza") return lb(qty * GYOZA_OZ)
-  if (id === "salad") return lb(qty) // 1 份约 1 oz
+  if (id === "salad") return lb(qty) // oz（2026-12-11 起；之前的「份」也是 1 oz）
   if (id === "edamame") return lb(qty * 12) // 1 份 = 1 袋 12 oz
   if (unit === "tbsp") return lb(qty / 2) // 1 汤匙 = 0.5 oz
   if (unit === "oz") return lb(qty)
