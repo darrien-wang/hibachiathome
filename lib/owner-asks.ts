@@ -24,8 +24,10 @@ export const SAFETY_NET_UNTIL_HOUR = 23
 
 /** Someone writing to us and waiting on an answer - the kinds that rang loud before 11-24. */
 const WAITING_KINDS = new Set(["lead", "call", "sms", "email", "form", "audit", "chef"])
-/** Loud only while they ring (a change inside 48 hours nobody confirmed, a chef who has not confirmed). */
-const WAITING_WHILE_RINGING = new Set(["order_change", "chef_notice", "chef_unsent"])
+/** Loud only while they ring: a change inside 48 hours nobody confirmed. A chef who has not confirmed a change
+ *  (chef_notice) or never got the text (chef_unsent) is not here since 2026-12-12: lead-watch phones the chef
+ *  himself, and the owner said 「以后给师傅打电话 不要给我打」 (lib/chef-notices.ts ringUnackedNotices). */
+const WAITING_WHILE_RINGING = new Set(["order_change"])
 
 export type OwnerAskRow = {
   id: string

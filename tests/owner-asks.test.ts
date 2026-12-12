@@ -95,7 +95,10 @@ test("safety net · never for what the owner turned off or what is not someone w
   assert.equal(safetyNetRings(ev({ kind: "party_contact", waitedMinutes: 90 }), AT_10AM_PT), false)
   // order changes and chef confirmations only while they ring
   assert.equal(safetyNetRings(ev({ kind: "order_change", ring: false, waitedMinutes: 90 }), AT_10AM_PT), false)
-  assert.equal(safetyNetRings(ev({ kind: "chef_notice", ring: true, waitedMinutes: 90 }), AT_10AM_PT), true)
+  // 2026-12-12: a chef who has not confirmed is phoned himself (lead-watch), the owner's App stays quiet
+  assert.equal(safetyNetRings(ev({ kind: "chef_notice", ring: true, waitedMinutes: 90 }), AT_10AM_PT), false)
+  assert.equal(safetyNetRings(ev({ kind: "chef_unsent", ring: true, waitedMinutes: 90 }), AT_10AM_PT), false)
+  assert.equal(safetyNetRings(ev({ kind: "order_change", ring: true, waitedMinutes: 90 }), AT_10AM_PT), true)
 })
 
 test("mobile events · owner asks first, the desk's routine work dropped, the safety net on the loud channel", () => {
