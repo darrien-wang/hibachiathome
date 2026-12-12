@@ -1,9 +1,12 @@
 // Layer-2 self-test: chef_change_notices on this side (lib/chef-notices.ts,
 // order-flow rebuild 2026-11-11). The invoice app texts the chef what changed
 // and files a row; here his "1" stamps acked_at, a notice two hours old with no
-// "1" is listed, and one still open three hours before the party rings the
-// owner. The table arrives with the invoice app's deploy: until then every
-// read is empty and every write a no-op, which is tested too.
+// "1" is listed, and one still open three hours before the party phones the
+// chef himself (since 2026-12-12 - it rang the owner's App before; the owner:
+// 「以后给师傅打电话 不要给我打」). No test places a real call: the call is
+// stood in for, or Twilio's endpoint is. The table arrives with the invoice
+// app's deploy: until then every read is empty and every write a no-op, which
+// is tested too.
 // A notice whose text never went out (no sms_sid, summary 【短信没发出去：…】) is
 // its own case: he has not been told until it reaches him some other way - the
 // second half of this file. Since 2026-11-13 his one link was brought up to date
@@ -12,7 +15,18 @@
 //   npm test
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { CHEF_NOTICE_WHY, LIVE_PARTY_RING_HOURS_PT, isAlarm, isChefNoticeAlarm, isLivePartyAlarm, requestCallback, withinRingHours, type RingOutcome } from "../lib/callback-ring"
+import {
+  CHEF_NOTICE_WHY,
+  LIVE_PARTY_RING_HOURS_PT,
+  callChefPhone,
+  isAlarm,
+  isChefNoticeAlarm,
+  isLivePartyAlarm,
+  requestCallback,
+  spokenTwiml,
+  withinRingHours,
+  type ChefCallOutcome,
+} from "../lib/callback-ring"
 import {
   FAILED_SEND_MARK,
   NOTICE_LOOKBACK_MS,
@@ -21,6 +35,7 @@ import {
   ackNoticesFromPhone,
   SHEETLESS_LOOKBACK_MS,
   failedSendAlarmText,
+  failedSendCallText,
   failedSendState,
   groupFailedSends,
   groupNotices,
@@ -31,6 +46,7 @@ import {
   loadSheetless,
   noticeAlarmText,
   noticeAt,
+  noticeCallText,
   noticeState,
   noticeSummary,
   onStaffText,
@@ -38,6 +54,8 @@ import {
   ringUnackedNotices,
   sheetReachedSince,
   sheetlessAlarmText,
+  sheetlessCallText,
+  spokenWhenZh,
   type ChefNotice,
   type SentLink,
 } from "../lib/chef-notices"
@@ -54,7 +72,11 @@ const H = 3600_000
 const notice = (id: string, sentAt: number, over: Partial<ChefNotice> = {}): ChefNotice => ({ id, order_id: ORDER_ID, staff_member_id: GARY, summary: "8 位加餐具", sent_at: new Date(sentAt).toISOString(), acked_at: null, ...over })
 const group = (sentAt: number) => groupNotices([notice("n1", sentAt)])[0]
 
-function world(notices: Row[], over: { missing?: boolean; marks?: Row[]; order?: Row; assignments?: Row[]; links?: Row[]; noLinksTable?: boolean; events?: Row[] } = {}) {
+// The numbers a call may go to: Gary's and Blu's own. The customer's (ORDER.customer_phone) never.
+const GARY_E164 = "+16265550102"
+const BLU_E164 = "+16265550101"
+
+function world(notices: Row[], over: { missing?: boolean; marks?: Row[]; order?: Row; assignments?: Row[]; links?: Row[]; noLinksTable?: boolean; events?: Row[]; staff?: Row[] } = {}) {
   return fakeSupabase(
     {
       ...(over.missing ? {} : { chef_change_notices: notices }),
@@ -65,7 +87,7 @@ function world(notices: Row[], over: { missing?: boolean; marks?: Row[]; order?:
         { id: "as1", order_id: ORDER_ID, staff_member_id: GARY, assignment_status: "confirmed" },
         { id: "as2", order_id: ORDER_ID, staff_member_id: BLU, assignment_status: "confirmed" },
       ],
-      staff_members: [
+      staff_members: over.staff ?? [
         { id: GARY, display_name: "Gary", full_name: null, phone: "6265550102", role: "chef" },
         { id: BLU, display_name: "Blu", full_name: null, phone: "(626) 555-0101", role: "chef" },
       ],
@@ -136,15 +158,15 @@ test("open notices · only unconfirmed ones that were actually sent", async () =
   assert.deepEqual((await loadOpenNotices(db as never)).map((n) => n.id), ["n1"])
 })
 
-test("open notices · a chef taken off the party has nothing left to confirm: not listed, never rung", async () => {
+test("open notices · a chef taken off the party has nothing left to confirm: not listed, never called", async () => {
   const sent = START - 20 * H
   const off = [{ id: "as1", order_id: ORDER_ID, staff_member_id: GARY, assignment_status: "cancelled" }, { id: "as2", order_id: ORDER_ID, staff_member_id: BLU, assignment_status: "confirmed" }]
   const db = world([notice("n1", sent), notice("n2", sent, { staff_member_id: BLU })], { assignments: off })
   assert.deepEqual((await loadOpenNoticeGroups(db as never)).map((g) => g.staffId), [BLU])
-  const { calls, request } = ringer()
-  const out = await ringUnackedNotices(db as never, START - 2 * H, { request, openOf: noCallback })
+  const { calls, call } = caller()
+  const out = await ringUnackedNotices(db as never, START - 2 * H, { call })
   assert.deepEqual(out.map((r) => r.chef), ["Blu"])
-  assert.equal(calls.length, 1)
+  assert.deepEqual(calls.map((c) => c.to), [BLU_E164])
 })
 
 test("the chef's 1 · confirms everything he has open, leaves a line on the order, touches nobody else", async () => {
@@ -188,7 +210,7 @@ test("confirmed by hand · one party only when an order is named", async () => {
   assert.equal(db.tables.order_events[0].actor, "manual:Darrien")
 })
 
-test("the alarm · its wording, and that the callback ring treats it as an alarm", () => {
+test("the sweep's why · its wording, and that the callback ring still reads it as an alarm", () => {
   const why = noticeAlarmText("Gary", ORDER)
   assert.equal(why, "师傅未确认：Gary 还没确认 11月14日下午5:30 Irvine（Joyce）那场的改动，派对不到 3 小时就开始。")
   assert.equal(why.startsWith(CHEF_NOTICE_WHY), true)
@@ -202,7 +224,7 @@ test("the alarm · its wording, and that the callback ring treats it as an alarm
   assert.equal(withinRingHours(Date.parse("2030-11-14T15:30:00Z")), false)
 })
 
-test("the alarm · a customer asking for a call while it is open on their lead gets a request of their own", async () => {
+test("the old alarm · one opened before 12-12 never rings the owner again; a customer asking for a call on that lead gets a request of their own", async () => {
   // No Twilio here: the request is recorded and the ring itself is skipped (not configured, or outside ring hours).
   const saved = { sid: process.env.TWILIO_ACCOUNT_SID, token: process.env.TWILIO_AUTH_TOKEN }
   delete process.env.TWILIO_ACCOUNT_SID
@@ -211,7 +233,7 @@ test("the alarm · a customer asking for a call while it is open on their lead g
     const db = fakeSupabase({ lead_touchpoints: [] })
     const alarm = { leadId: LEAD_ID, phone: "6265550102", name: "Gary", why: noticeAlarmText("Gary", ORDER), source: "chef_notice:n1" }
     const customer = { leadId: LEAD_ID, phone: "+16265550100", name: "Joyce", why: "Can you call me please?", source: "sms" }
-    assert.equal((await requestCallback(db as never, alarm)).rang, false)
+    assert.deepEqual(await requestCallback(db as never, alarm), { rang: false, skipped: "chef_called_instead" })
     await requestCallback(db as never, customer)
     const requests = () => db.tables.lead_touchpoints.filter((t) => t.touchpoint_type === "callback_request").map((t) => (t.raw_payload_json as Row).why)
     assert.deepEqual(requests(), [alarm.why, customer.why], "not folded into the alarm")
@@ -224,68 +246,222 @@ test("the alarm · a customer asking for a call while it is open on their lead g
   }
 })
 
-function ringer(outcome: RingOutcome = { rang: true, attempt: 1, callSids: ["CA1"] }) {
-  const calls: Array<{ leadId: string; phone: string; name: string; why: string; source: string }> = []
-  return { calls, request: async (_s: unknown, input: { leadId: string; phone: string; name: string; why: string; source: string }) => (calls.push(input), outcome) }
+// Stands in for the call to Twilio (lib/callback-ring.ts callChefPhone): records whom and what, answers `outcome`.
+function caller(outcome: ChefCallOutcome = { called: true, callSid: "CA1" }) {
+  const calls: Array<{ to: string; text: string }> = []
+  return { calls, call: async (input: { to: string; text: string }) => (calls.push(input), outcome) }
 }
-const noCallback = async () => null
 
-test("ring · three hours out, unconfirmed: the owner's App rings once for that chef and party, on the order's lead", async () => {
+test("ring · three hours out, unconfirmed: the chef's own phone is called once for that party - never the customer's, never the owner's App", async () => {
   const sent = START - 20 * H
+  const now = START - 2.5 * H
   const db = world([notice("n1", sent), notice("n2", sent + H)])
-  const { calls, request } = ringer()
-  const out = await ringUnackedNotices(db as never, START - 2.5 * H, { request, openOf: noCallback })
-  assert.equal(calls.length, 1)
-  assert.deepEqual(calls[0], { leadId: LEAD_ID, phone: "6265550102", name: "Gary", why: noticeAlarmText("Gary", ORDER), source: "chef_notice:n1" })
-  assert.deepEqual(out.map((r) => [r.chef, r.rang, r.notices]), [["Gary", true, ["n1", "n2"]]])
+  const { calls, call } = caller()
+  const out = await ringUnackedNotices(db as never, now, { call })
+  assert.deepEqual(calls, [{ to: GARY_E164, text: noticeCallText(ORDER, now) }])
+  assert.notEqual(calls[0].to, ORDER.customer_phone)
+  assert.deepEqual(
+    out.map((r) => [r.chef, r.via, r.called, r.rang, r.callSid, r.to, r.notices, r.why, r.text]),
+    [["Gary", "chef_call", true, false, "CA1", GARY_E164, ["n1", "n2"], noticeAlarmText("Gary", ORDER), noticeCallText(ORDER, now)]],
+  )
+  // Nothing on the order's lead (no callback request, so nothing for the owner's App to ring): only the once-only marks.
+  assert.deepEqual(db.writes.map((w) => [w.table, w.op]), [["lead_watch_notified", "upsert"]])
   assert.deepEqual(db.tables.lead_watch_notified.map((m) => [m.key, m.kind]), [["cn:ring:n1", "cn"], ["cn:ring:n2", "cn"]])
-  // The next sweep ten minutes later does not start over.
-  const again = ringer()
-  assert.deepEqual(await ringUnackedNotices(db as never, START - 2.3 * H, { request: again.request, openOf: noCallback }), [])
+  // The next sweep ten minutes later does not call again.
+  const again = caller()
+  assert.deepEqual(await ringUnackedNotices(db as never, START - 2.3 * H, { call: again.call }), [])
   assert.equal(again.calls.length, 0)
 })
 
-test("ring · a new change after the owner was rung rings again; a confirmed one never does", async () => {
+test("ring · a new change after he was called calls again; a confirmed one never does", async () => {
   const db = world([notice("n1", START - 20 * H), notice("n2", START - 2 * H)], { marks: [{ key: "cn:ring:n1", kind: "cn", notified_at: new Date(START - 3 * H).toISOString() }] })
-  const { calls, request } = ringer()
-  const out = await ringUnackedNotices(db as never, START - 1.5 * H, { request, openOf: noCallback })
+  const { calls, call } = caller()
+  const out = await ringUnackedNotices(db as never, START - 1.5 * H, { call })
   assert.deepEqual(out.map((r) => r.notices), [["n2"]])
   assert.equal(calls.length, 1)
   await ackNoticesFromPhone(db as never, "6265550102", START - 1.4 * H)
-  const later = ringer()
-  assert.deepEqual(await ringUnackedNotices(db as never, START - 1.2 * H, { request: later.request, openOf: noCallback }), [])
+  const later = caller()
+  assert.deepEqual(await ringUnackedNotices(db as never, START - 1.2 * H, { call: later.call }), [])
+  assert.equal(later.calls.length, 0)
 })
 
 test("ring · not before three hours, not inside the first fifteen minutes, not once the party has started", async () => {
   const db = world([notice("n1", START - 20 * H)])
-  const { calls, request } = ringer()
-  assert.deepEqual(await ringUnackedNotices(db as never, START - 3 * H - 60_000, { request, openOf: noCallback }), [])
-  assert.deepEqual(await ringUnackedNotices(db as never, START + 5 * 60_000, { request, openOf: noCallback }), [])
+  const { calls, call } = caller()
+  assert.deepEqual(await ringUnackedNotices(db as never, START - 3 * H - 60_000, { call }), [])
+  assert.deepEqual(await ringUnackedNotices(db as never, START + 5 * 60_000, { call }), [])
   const fresh = world([notice("n1", START - 2 * H)])
-  assert.deepEqual(await ringUnackedNotices(fresh as never, START - 2 * H + 10 * 60_000, { request, openOf: noCallback }), [])
+  assert.deepEqual(await ringUnackedNotices(fresh as never, START - 2 * H + 10 * 60_000, { call }), [])
   assert.equal(calls.length, 0)
 })
 
-test("ring · dry run plans it and touches nothing; a customer's own callback on that lead is not talked over", async () => {
+test("ring · a dry run plans the same call - whom, what he hears - and calls nobody, writes nothing", async () => {
   const db = world([notice("n1", START - 20 * H)])
-  const { calls, request } = ringer()
-  const plan = await ringUnackedNotices(db as never, START - 2 * H, { dryRun: true, request, openOf: noCallback })
-  assert.deepEqual(plan.map((r) => [r.chef, r.rang, r.dryRun]), [["Gary", false, true]])
+  const now = START - 2 * H
+  const { calls, call } = caller()
+  const plan = await ringUnackedNotices(db as never, now, { dryRun: true, call })
+  assert.deepEqual(plan, [
+    {
+      orderId: ORDER_ID,
+      orderNo: ORDER.order_no,
+      staffId: GARY,
+      chef: "Gary",
+      why: noticeAlarmText("Gary", ORDER),
+      notices: ["n1"],
+      via: "chef_call",
+      rang: false,
+      called: false,
+      to: GARY_E164,
+      text: noticeCallText(ORDER, now),
+      dryRun: true,
+    },
+  ])
   assert.equal(calls.length, 0)
   assert.deepEqual(db.writes, [])
-  const busy = async () => ({ leadId: LEAD_ID, phone: "+16265550100", name: "Joyce", why: "call me please", requestedAt: START - 2.1 * H, rings: 1, lastRingAt: null, snoozeUntil: null })
-  const waited = await ringUnackedNotices(db as never, START - 2 * H, { request, openOf: busy })
-  assert.deepEqual(waited.map((r) => r.skipped), ["customer_callback_open"])
-  assert.equal(calls.length, 0)
-  assert.deepEqual(db.writes, [], "not marked: the next sweep tries again")
+  // It left no mark behind: the real sweep after it calls.
+  const out = await ringUnackedNotices(db as never, now, { call })
+  assert.deepEqual(out.map((r) => [r.called, r.dryRun]), [[true, undefined]])
+  assert.deepEqual(calls.map((c) => c.to), [GARY_E164])
 })
 
-test("ring · an order with no lead cannot use the callback ring: reported, the inbox line still rings", async () => {
+test("ring · an order with no lead is called all the same: the lead is not needed any more", async () => {
   const db = world([notice("n1", START - 20 * H)], { order: { source_metadata: {} } })
-  const { calls, request } = ringer()
-  const out = await ringUnackedNotices(db as never, START - 2 * H, { request, openOf: noCallback })
-  assert.deepEqual(out.map((r) => r.skipped), ["no_lead"])
+  const { calls, call } = caller()
+  const out = await ringUnackedNotices(db as never, START - 2 * H, { call })
+  assert.deepEqual(out.map((r) => [r.called, r.skipped]), [[true, undefined]])
+  assert.deepEqual(calls.map((c) => c.to), [GARY_E164])
+})
+
+test("ring · never the customer's number: a chef with no usable phone is skipped (no_chef_phone), nothing marked; once his number is on file he is called", async () => {
+  const noPhones = [
+    { id: GARY, display_name: "Gary", full_name: null, phone: null, role: "chef" },
+    { id: BLU, display_name: "Blu", full_name: null, phone: "ask Blu", role: "chef" },
+  ]
+  const db = world([notice("n1", START - 20 * H), notice("n2", START - 20 * H, { staff_member_id: BLU })], { staff: noPhones })
+  const { calls, call } = caller()
+  const out = await ringUnackedNotices(db as never, START - 2 * H, { call })
+  assert.deepEqual(out.map((r) => [r.chef, r.called, r.skipped, r.to]), [["Gary", false, "no_chef_phone", undefined], ["Blu", false, "no_chef_phone", undefined]])
+  assert.equal(calls.length, 0, "the order carries the customer's phone; it is not a stand-in")
+  assert.deepEqual(db.writes, [], "not marked: a later sweep tries again")
+  db.tables.staff_members[0].phone = "626-555-0102"
+  const later = await ringUnackedNotices(db as never, START - 1.8 * H, { call })
+  assert.deepEqual(later.map((r) => [r.chef, r.called, r.skipped]), [["Gary", true, undefined], ["Blu", false, "no_chef_phone"]])
+  assert.deepEqual(calls.map((c) => c.to), [GARY_E164])
+})
+
+test("ring · 7 AM to midnight Pacific only: before 7 nobody is called and nothing is marked; the first sweep after 7 calls", async () => {
+  // An 8 AM party: its three-hour mark is 5 AM. 8:00 PST on Nov 14 2030 is 16:00Z.
+  const order = { ...ORDER, event_start: "2030-11-14T08:00:00+00:00" }
+  const start8 = Date.parse("2030-11-14T16:00:00Z")
+  const db = world([notice("n1", start8 - 20 * H)], { order: { event_start: order.event_start } })
+  const { calls, call } = caller()
+  const at6 = start8 - 2 * H
+  assert.equal(withinRingHours(at6, LIVE_PARTY_RING_HOURS_PT), false)
+  const early = await ringUnackedNotices(db as never, at6, { call })
+  assert.deepEqual(early.map((r) => [r.called, r.skipped, r.to, r.text]), [[false, "quiet_hours", GARY_E164, noticeCallText(order, at6)]])
   assert.equal(calls.length, 0)
+  assert.deepEqual(db.writes, [], "no marks: a later sweep calls")
+  // A dry run at that hour says the same.
+  assert.deepEqual((await ringUnackedNotices(db as never, at6, { dryRun: true, call })).map((r) => [r.skipped, r.dryRun]), [["quiet_hours", true]])
+  const at7 = start8 - H
+  const out = await ringUnackedNotices(db as never, at7, { call })
+  assert.deepEqual(out.map((r) => [r.called, r.skipped]), [[true, undefined]])
+  assert.deepEqual(calls, [{ to: GARY_E164, text: "Real Hibachi 提醒：今天上午8点 Irvine 那场单子改了，请看短信里的改单通知，看完回 1。" }])
+  assert.deepEqual(db.tables.lead_watch_notified.map((m) => m.key), ["cn:ring:n1"])
+})
+
+test("ring · a call Twilio did not take is not marked: the next sweep tries again; once one is taken, marked, and that is the last", async () => {
+  const db = world([notice("n1", START - 20 * H)])
+  const refused = caller({ called: false, error: "twilio 21215: Account not authorized to call +16265550102" })
+  const first = await ringUnackedNotices(db as never, START - 2.5 * H, { call: refused.call })
+  assert.deepEqual(first.map((r) => [r.called, r.rang, r.error]), [[false, false, "twilio 21215: Account not authorized to call +16265550102"]])
+  assert.equal(refused.calls.length, 1)
+  assert.deepEqual(db.writes, [], "nobody's phone rang, so nothing is marked")
+  const unconfigured = caller({ called: false, skipped: "twilio_not_configured" })
+  assert.deepEqual((await ringUnackedNotices(db as never, START - 2.4 * H, { call: unconfigured.call })).map((r) => [r.called, r.skipped]), [[false, "twilio_not_configured"]])
+  assert.deepEqual(db.writes, [])
+  const ok = caller()
+  assert.deepEqual((await ringUnackedNotices(db as never, START - 2.3 * H, { call: ok.call })).map((r) => [r.called, r.callSid]), [[true, "CA1"]])
+  assert.deepEqual(db.tables.lead_watch_notified.map((m) => m.key), ["cn:ring:n1"])
+  const after = caller()
+  assert.deepEqual(await ringUnackedNotices(db as never, START - 2.2 * H, { call: after.call }), [])
+  assert.equal(after.calls.length, 0)
+})
+
+test("the call · what he hears: three variants, short, no brackets, the day and the time in words, the town as written", () => {
+  const now = START - 2.5 * H // 3:00 PM Pacific, Nov 14 2030; the party is at 5:30 PM in Irvine
+  assert.equal(noticeCallText(ORDER, now), "Real Hibachi 提醒：今天下午5点半 Irvine 那场单子改了，请看短信里的改单通知，看完回 1。")
+  assert.equal(failedSendCallText(ORDER, now, true), "Real Hibachi 提醒：今天下午5点半 Irvine 那场单子改了，改单短信没发到你手机。请打开之前那条备料单链接，改动在最上面，看完回 1。")
+  assert.equal(sheetlessCallText(ORDER, now), "Real Hibachi 提醒：今天下午5点半 Irvine 那场的备料单短信没发到你手机。请给这个号码回个短信，我们重新发给你。")
+  assert.equal(failedSendCallText(ORDER, now), sheetlessCallText(ORDER, now), "no sheet he can open: the same words")
+  for (const text of [noticeCallText(ORDER, now), failedSendCallText(ORDER, now, true), sheetlessCallText(ORDER, now)]) {
+    assert.equal(/[()（）]/.test(text), false, text)
+    assert.equal(text.includes("Joyce"), false, "no customer name")
+  }
+  // The owner's examples: a 6 PM party in Glendora, today or the next day by the Pacific calendar; 4:30 PM.
+  const glendora = { ...ORDER, event_start: "2030-12-12T18:00:00+00:00", event_address: "456 E Foothill Blvd, Glendora, CA 91741" }
+  const dec12 = Date.parse("2030-12-12T23:00:00Z") // 3:00 PM PST, Dec 12
+  assert.equal(noticeCallText(glendora, dec12), "Real Hibachi 提醒：今天晚上6点 Glendora 那场单子改了，请看短信里的改单通知，看完回 1。")
+  assert.equal(noticeCallText({ ...glendora, event_start: "2030-12-13T18:00:00+00:00" }, dec12), "Real Hibachi 提醒：12月13号晚上6点 Glendora 那场单子改了，请看短信里的改单通知，看完回 1。")
+  assert.equal(spokenWhenZh({ event_start: "2030-12-12T16:30:00+00:00" }, dec12), "今天下午4点半")
+  // Late in the evening the day is the Pacific one, not UTC's: 11 PM on the 12th is already the 13th in UTC.
+  const lateDec12 = Date.parse("2030-12-13T07:00:00Z") // 11:00 PM PST, Dec 12
+  assert.equal(spokenWhenZh({ event_start: "2030-12-13T00:30:00+00:00" }, lateDec12), "12月13号凌晨12点半")
+  assert.equal(spokenWhenZh({ event_start: "2030-12-12T23:45:00+00:00" }, lateDec12), "今天晚上11点45分")
+  assert.equal(spokenWhenZh({ event_start: "2030-12-12T12:00:00+00:00" }, dec12), "今天中午12点")
+  assert.equal(spokenWhenZh({ event_start: "2030-12-12T10:05:00+00:00" }, dec12), "今天上午10点05分")
+  // The time still to be confirmed: the day alone. No date at all: nothing.
+  assert.equal(noticeCallText({ ...glendora, source_metadata: { event_time_tbd: true } }, dec12), "Real Hibachi 提醒：今天 Glendora 那场单子改了，请看短信里的改单通知，看完回 1。")
+  assert.equal(spokenWhenZh({ event_start: null }, dec12), "")
+  // No town in the address: the time alone, no stray space.
+  assert.equal(noticeCallText({ ...glendora, event_address: null }, dec12), "Real Hibachi 提醒：今天晚上6点那场单子改了，请看短信里的改单通知，看完回 1。")
+})
+
+test("the call · Mandarin (Polly Zhiyu, cmn-CN), said twice with a pause, escaped; his number, from the 213 line, 30 seconds - against a stand-in Twilio", async () => {
+  const said = '<Say language="cmn-CN" voice="Polly.Zhiyu">A &amp; B &lt;C&gt;</Say>'
+  assert.equal(spokenTwiml("A & B <C>"), `<Response>${said}<Pause length="1"/>${said}</Response>`)
+  const OURS = "+12135550100"
+  const saved = { fetch: globalThis.fetch, sid: process.env.TWILIO_ACCOUNT_SID, token: process.env.TWILIO_AUTH_TOKEN, caller: process.env.TWILIO_CALLER_ID }
+  const sent: Array<{ url: string; method: string; body: URLSearchParams; auth: string }> = []
+  let reply: () => Response = () => new Response(JSON.stringify({ sid: "CAtest", status: "queued" }), { status: 201, headers: { "content-type": "application/json" } })
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input)
+    if (!url.startsWith("https://api.twilio.com/")) throw new Error(`unexpected request ${url}`)
+    sent.push({ url, method: String(init?.method), body: new URLSearchParams(String(init?.body)), auth: String((init?.headers as Record<string, string> | undefined)?.Authorization ?? "") })
+    return reply()
+  }) as typeof fetch
+  try {
+    delete process.env.TWILIO_ACCOUNT_SID
+    delete process.env.TWILIO_AUTH_TOKEN
+    delete process.env.TWILIO_CALLER_ID
+    const text = noticeCallText(ORDER, START - 2.5 * H)
+    assert.deepEqual(await callChefPhone({ to: "6265550102", text }), { called: false, skipped: "twilio_not_configured" })
+    process.env.TWILIO_ACCOUNT_SID = "ACtest"
+    process.env.TWILIO_AUTH_TOKEN = "test"
+    process.env.TWILIO_CALLER_ID = OURS
+    assert.deepEqual(await callChefPhone({ to: "", text }), { called: false, skipped: "no_phone" })
+    assert.equal(sent.length, 0)
+    assert.deepEqual(await callChefPhone({ to: "(626) 555-0102", text }), { called: true, callSid: "CAtest" })
+    assert.equal(sent.length, 1)
+    assert.equal(sent[0].url, "https://api.twilio.com/2010-04-01/Accounts/ACtest/Calls.json")
+    assert.equal(sent[0].method, "POST")
+    assert.equal(sent[0].auth, `Basic ${Buffer.from("ACtest:test").toString("base64")}`)
+    assert.deepEqual(Object.fromEntries(sent[0].body), { To: GARY_E164, From: OURS, Twiml: spokenTwiml(text), Timeout: "30" })
+    assert.equal(sent[0].body.get("Twiml")!.split(text).length - 1, 2, "the message, twice")
+    // Twilio refuses it: nobody's phone rang, and the reason comes back.
+    reply = () => new Response(JSON.stringify({ code: 21215, message: "Account not authorized to call +16265550102" }), { status: 400, headers: { "content-type": "application/json" } })
+    assert.deepEqual(await callChefPhone({ to: GARY_E164, text }), { called: false, error: "twilio 21215: Account not authorized to call +16265550102" })
+    reply = () => {
+      throw new Error("network down")
+    }
+    assert.deepEqual(await callChefPhone({ to: GARY_E164, text }), { called: false, error: "network down" })
+  } finally {
+    globalThis.fetch = saved.fetch
+    for (const [k, v] of [["TWILIO_ACCOUNT_SID", saved.sid], ["TWILIO_AUTH_TOKEN", saved.token], ["TWILIO_CALLER_ID", saved.caller]] as const) {
+      if (v === undefined) delete process.env[k]
+      else process.env[k] = v
+    }
+  }
 })
 
 // ---- a change text that never went out ---------------------------------------------
@@ -535,22 +711,24 @@ test("confirmed by hand · a person can vouch for a text that never went out (he
   assert.deepEqual((await loadNoticeBoard(db as never)).failed.map((g) => g.staffId), [BLU])
 })
 
-test("ring · a text that never went out, three hours before the party: its own words, once, with his other open texts", async () => {
+test("ring · a text that never went out, three hours before the party: his own words, once, with his other open texts", async () => {
   assert.equal(failedSendAlarmText("Gary", ORDER), "师傅未确认：Gary 没收到 11月14日下午5:30 Irvine（Joyce）那场的改单短信，手里没有能打开的备料单，派对不到 3 小时就开始。")
-  assert.equal(isChefNoticeAlarm(failedSendAlarmText("Gary", ORDER)), true, "rides the same alarm kind: same hours, same dedupe")
+  assert.equal(isChefNoticeAlarm(failedSendAlarmText("Gary", ORDER)), true, "the report's why reads like the old alarm's")
   const db = world([notice("n1", START - 20 * H), failed("f1", START - 10 * H)], { links: [link("L2", { sent_via: "failed", sent_at: at(START - 10 * H) })] })
-  const { calls, request } = ringer()
-  assert.deepEqual(await ringUnackedNotices(db as never, START - 3 * H - 60_000, { request, openOf: noCallback }), [], "not before three hours")
-  const out = await ringUnackedNotices(db as never, START - 2.5 * H, { request, openOf: noCallback })
-  assert.equal(calls.length, 1, "one call for this chef and this party")
-  assert.deepEqual(calls[0], { leadId: LEAD_ID, phone: "6265550102", name: "Gary", why: failedSendAlarmText("Gary", ORDER), source: "chef_notice:f1" })
-  assert.deepEqual(out.map((r) => [r.chef, r.failedSend, r.rang, r.notices]), [["Gary", true, true, ["f1", "n1"]]])
+  const { calls, call } = caller()
+  assert.deepEqual(await ringUnackedNotices(db as never, START - 3 * H - 60_000, { call }), [], "not before three hours")
+  const now = START - 2.5 * H
+  const out = await ringUnackedNotices(db as never, now, { call })
+  assert.deepEqual(calls, [{ to: GARY_E164, text: failedSendCallText(ORDER, now) }], "one call for this chef and this party")
+  assert.equal(calls[0].text, sheetlessCallText(ORDER, now), "no sheet he can open: text back and it is sent again")
+  assert.deepEqual(out.map((r) => [r.chef, r.failedSend, r.called, r.rang, r.notices]), [["Gary", true, true, false, ["f1", "n1"]]])
   assert.deepEqual(db.tables.lead_watch_notified.map((m) => m.key).sort(), ["cn:ring:f1", "cn:ring:n1"])
-  const again = ringer()
-  assert.deepEqual(await ringUnackedNotices(db as never, START - 2.3 * H, { request: again.request, openOf: noCallback }), [])
+  const again = caller()
+  assert.deepEqual(await ringUnackedNotices(db as never, START - 2.3 * H, { call: again.call }), [])
+  assert.equal(again.calls.length, 0)
 })
 
-test("ring · a failed change text on a link that still opens (2026-11-13): he was not told - its own words, three hours before the party", async () => {
+test("ring · a failed change text on a link that still opens (2026-11-13): he was not told - he hears to open the link he has, three hours before the party", async () => {
   assert.equal(
     failedSendAlarmText("Gary", ORDER, true),
     "师傅未确认：Gary 没收到 11月14日下午5:30 Irvine（Joyce）那场的改单短信，还不知道改了什么（备料单链接能打开，改动在最上面），派对不到 3 小时就开始。",
@@ -558,28 +736,30 @@ test("ring · a failed change text on a link that still opens (2026-11-13): he w
   assert.equal(isChefNoticeAlarm(failedSendAlarmText("Gary", ORDER, true)), true)
   assert.equal(failedSendAlarmText("Gary", ORDER, false), failedSendAlarmText("Gary", ORDER))
   const db = world([failed("f1", START - 10 * H)], { links: [link("L1", { sent_at: at(START - 40 * H), first_opened_at: at(START - 39 * H), last_opened_at: at(START - 39 * H) })] })
-  const { calls, request } = ringer()
-  assert.deepEqual(await ringUnackedNotices(db as never, START - 3 * H - 60_000, { request, openOf: noCallback }), [], "not before three hours")
-  const out = await ringUnackedNotices(db as never, START - 2.5 * H, { request, openOf: noCallback })
-  assert.deepEqual(calls.map((c) => [c.why, c.source]), [[failedSendAlarmText("Gary", ORDER, true), "chef_notice:f1"]])
-  assert.deepEqual(out.map((r) => [r.chef, r.failedSend, r.rang]), [["Gary", true, true]])
+  const { calls, call } = caller()
+  assert.deepEqual(await ringUnackedNotices(db as never, START - 3 * H - 60_000, { call }), [], "not before three hours")
+  const now = START - 2.5 * H
+  const out = await ringUnackedNotices(db as never, now, { call })
+  assert.deepEqual(calls, [{ to: GARY_E164, text: failedSendCallText(ORDER, now, true) }])
+  assert.deepEqual(out.map((r) => [r.chef, r.failedSend, r.called, r.why]), [["Gary", true, true, failedSendAlarmText("Gary", ORDER, true)]])
 })
 
-test("ring · a failure inside three hours rings on the next sweep, no fifteen-minute grace; a sheet sent again means no call", async () => {
+test("ring · a failure inside three hours calls on the next sweep, no fifteen-minute grace; a sheet sent again means no call", async () => {
   const t = START - 2 * H
   const links = [link("L2", { sent_via: "failed", sent_at: at(t) })]
-  const { calls, request } = ringer()
-  const out = await ringUnackedNotices(world([failed("f1", t)], { links }) as never, t + 2 * 60_000, { request, openOf: noCallback })
-  assert.deepEqual(out.map((r) => [r.failedSend, r.rang]), [[true, true]])
+  const { calls, call } = caller()
+  const out = await ringUnackedNotices(world([failed("f1", t)], { links }) as never, t + 2 * 60_000, { call })
+  assert.deepEqual(out.map((r) => [r.failedSend, r.called]), [[true, true]])
   assert.equal(calls.length, 1)
   const fixed = [{ ...links[0], revoked_at: at(t + 5 * 60_000) }, link("L3", { sent_at: at(t + 5 * 60_000) })]
-  const quiet = ringer()
-  assert.deepEqual(await ringUnackedNotices(world([failed("f1", t)], { links: fixed }) as never, t + 10 * 60_000, { request: quiet.request, openOf: noCallback }), [])
-  assert.equal(quiet.calls.length, 0)
-  // Dry run: planned, nothing written, nobody called.
+  const none = caller()
+  assert.deepEqual(await ringUnackedNotices(world([failed("f1", t)], { links: fixed }) as never, t + 10 * 60_000, { call: none.call }), [])
+  assert.equal(none.calls.length, 0)
+  // Dry run: planned with whom and what he would hear; nothing written, nobody called.
   const dry = world([failed("f1", t)], { links })
-  const plan = await ringUnackedNotices(dry as never, t + 2 * 60_000, { dryRun: true, request: quiet.request, openOf: noCallback })
-  assert.deepEqual(plan.map((r) => [r.failedSend, r.dryRun, r.why]), [[true, true, failedSendAlarmText("Gary", ORDER)]])
+  const plan = await ringUnackedNotices(dry as never, t + 2 * 60_000, { dryRun: true, call: none.call })
+  assert.deepEqual(plan.map((r) => [r.failedSend, r.dryRun, r.called, r.why, r.to, r.text]), [[true, true, false, failedSendAlarmText("Gary", ORDER), GARY_E164, failedSendCallText(ORDER, t + 2 * 60_000)]])
+  assert.equal(none.calls.length, 0)
   assert.deepEqual(dry.writes, [])
 })
 
@@ -633,16 +813,18 @@ test("board · a failed change text and the dead link it left are one line, the 
   assert.deepEqual((await loadNoticeBoard(both as never, t + 60_000)).sheetless.map((g) => g.staffId), [BLU])
 })
 
-test("ring · a chef a sheet never reached, three hours before the party: once, in its own words", async () => {
+test("ring · a chef a sheet never reached, three hours before the party: called once, in its own words", async () => {
   const t = START - 10 * H
   const db = world([], { links: [link("L2", { sent_via: "failed", sent_at: at(t), expires_at: LIVE_UNTIL })] })
   assert.equal(sheetlessAlarmText("Gary", ORDER), "师傅未确认：Gary 没收到 11月14日下午5:30 Irvine（Joyce）那场的备料单，手里没有能打开的，派对不到 3 小时就开始。")
-  const { calls, request } = ringer()
-  assert.deepEqual(await ringUnackedNotices(db as never, START - 3 * H - 60_000, { request, openOf: noCallback }), [])
-  const out = await ringUnackedNotices(db as never, START - 2.5 * H, { request, openOf: noCallback })
-  assert.deepEqual(calls.map((c) => [c.why, c.source]), [[sheetlessAlarmText("Gary", ORDER), "chef_notice:sheet:link:L2"]])
-  assert.deepEqual(out.map((r) => [r.chef, r.failedSend, r.notices]), [["Gary", true, ["sheet:link:L2"]]])
+  const { calls, call } = caller()
+  assert.deepEqual(await ringUnackedNotices(db as never, START - 3 * H - 60_000, { call }), [])
+  const now = START - 2.5 * H
+  const out = await ringUnackedNotices(db as never, now, { call })
+  assert.deepEqual(calls, [{ to: GARY_E164, text: sheetlessCallText(ORDER, now) }])
+  assert.deepEqual(out.map((r) => [r.chef, r.failedSend, r.called, r.notices, r.why]), [["Gary", true, true, ["sheet:link:L2"], sheetlessAlarmText("Gary", ORDER)]])
   assert.deepEqual(db.tables.lead_watch_notified.map((m) => m.key), ["cn:ring:sheet:link:L2"])
-  const again = ringer()
-  assert.deepEqual(await ringUnackedNotices(db as never, START - 2.3 * H, { request: again.request, openOf: noCallback }), [])
+  const again = caller()
+  assert.deepEqual(await ringUnackedNotices(db as never, START - 2.3 * H, { call: again.call }), [])
+  assert.equal(again.calls.length, 0)
 })

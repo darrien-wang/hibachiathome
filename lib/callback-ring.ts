@@ -16,7 +16,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { toE164 } from "@/lib/sms-thread"
-import { agentIdentities, identityForActor } from "@/lib/twilio-identity"
+import { agentIdentities, escapeXml, identityForActor } from "@/lib/twilio-identity"
 
 export const RING_HOURS_PT: [number, number] = [8, 22]
 // A problem at a party going on right now is not handled by the desk: it rings the owner, and a
@@ -24,8 +24,11 @@ export const RING_HOURS_PT: [number, number] = [8, 22]
 export const LIVE_PARTY_RING_HOURS_PT: [number, number] = [7, 24]
 export const LIVE_PARTY_WHY = "现场"
 // A chef who has not confirmed a change to his party three hours before it starts (order-flow
-// rebuild 2026-11-11, D-1111-03; lib/chef-notices.ts raises it). Like a live party it is an alarm,
-// not a customer asking for a call: same hours, no key to press, the why is what the ring says.
+// rebuild 2026-11-11, D-1111-03). Like a live party it was an alarm, not a customer asking for a
+// call: same hours, no key to press, the why is what the ring says. Since 2026-12-12 (owner:
+// 「以后给师傅打电话 不要给我打」) lib/chef-notices.ts no longer opens one here: it phones the chef
+// himself (callChefPhone below). The word stays so a request opened before then is still read as
+// an alarm - and is never rung again (ringIfDue).
 export const CHEF_NOTICE_WHY = "师傅未确认"
 export const RING_EVERY_MS = 10 * 60_000
 export const SNOOZE_MS = 10 * 60_000
@@ -193,6 +196,45 @@ function twilioAuth(): { sid: string; header: string } | null {
   return { sid, header: `Basic ${Buffer.from(`${sid}:${token}`).toString("base64")}` }
 }
 
+// Mandarin, the voice the owner's ring already speaks in (app/api/twilio/callback-ring): Amazon Polly
+// Zhiyu, language cmn-CN (Twilio's text-to-speech table, checked 2026-12-12).
+const ZH_SAY = 'language="cmn-CN" voice="Polly.Zhiyu"'
+
+/** A call that only speaks: the message, a short pause, the message again. */
+export function spokenTwiml(text: string): string {
+  const say = `<Say ${ZH_SAY}>${escapeXml(text)}</Say>`
+  return `<Response>${say}<Pause length="1"/>${say}</Response>`
+}
+
+export type ChefCallOutcome = { called: boolean; callSid?: string; skipped?: string; error?: string }
+
+/**
+ * Phone a chef on his own number from the 213 line and read him a message in Mandarin (the
+ * chef-notice alarm, owner 2026-12-12: 「以后给师傅打电话 不要给我打」). The TwiML goes inline: there
+ * is nothing to press and nothing to come back to, so no route. `called` = Twilio took the call;
+ * otherwise nobody's phone rang (`skipped` / `error` say why). Never throws.
+ */
+export async function callChefPhone(input: { to: string; text: string }): Promise<ChefCallOutcome> {
+  const to = toE164(input.to)
+  if (!to) return { called: false, skipped: "no_phone" }
+  const auth = twilioAuth()
+  const from = process.env.TWILIO_CALLER_ID
+  if (!auth || !from) return { called: false, skipped: "twilio_not_configured" }
+  try {
+    const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${auth.sid}/Calls.json`, {
+      method: "POST",
+      headers: { Authorization: auth.header, "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ To: to, From: from, Twiml: spokenTwiml(input.text), Timeout: "30" }),
+      cache: "no-store",
+    })
+    const data = (await res.json().catch(() => ({}))) as { sid?: string; message?: string; code?: number }
+    if (res.ok && data.sid) return { called: true, callSid: data.sid }
+    return { called: false, error: data.message ? `twilio ${data.code ?? res.status}: ${data.message}` : `twilio ${res.status}` }
+  } catch (e) {
+    return { called: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
 /** Did we reach this number by phone since `since` (an answered call to it from the 213 line or the App)? */
 async function calledSince(phone: string, since: number): Promise<boolean> {
   const auth = twilioAuth()
@@ -214,6 +256,8 @@ export type RingOutcome = { rang: boolean; skipped?: string; attempt?: number; c
 export async function ringIfDue(supabase: SupabaseClient, leadId: string, now = Date.now()): Promise<RingOutcome> {
   const open = await openCallback(supabase, leadId)
   if (!open) return { rang: false, skipped: "none_open" }
+  // A chef-notice alarm opened before 2026-12-12 does not ring the owner again: the chef is phoned now.
+  if (isChefNoticeAlarm(open.why)) return { rang: false, skipped: "chef_called_instead" }
   if (now - open.requestedAt > REQUEST_TTL_MS) return { rang: false, skipped: "stale" }
   if (!withinRingHours(now, isAlarm(open.why) ? LIVE_PARTY_RING_HOURS_PT : RING_HOURS_PT)) return { rang: false, skipped: "quiet_hours" }
   if (open.rings >= ringsAllowed(open)) return { rang: false, skipped: "max_rings" }

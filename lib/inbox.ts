@@ -353,8 +353,9 @@ export async function computeInbox(
 
   // ---- change notices a chef has not confirmed (lib/chef-notices.ts) -----------
   // Listed two hours after the text went with no "1"; inside three hours of the
-  // party it rings here and lead-watch calls the owner's App. Gone the moment
-  // the chef replies 1 or a person marks it confirmed. No table yet = no rows.
+  // party it rings here and lead-watch phones the chef himself (2026-12-12; it
+  // called the owner's App before). Gone the moment the chef replies 1 or a
+  // person marks it confirmed. No table yet = no rows.
   let chefNotices = 0
   let chefUnsent = 0
   if (noticeGroups.length || noticeBoard.failed.length || noticeBoard.sheetless.length) {

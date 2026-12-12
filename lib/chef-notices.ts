@@ -1,8 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { CHEF_NOTICE_WHY, isChefNoticeAlarm, openCallback, requestCallback, type RingOutcome } from "@/lib/callback-ring"
+import { CHEF_NOTICE_WHY, LIVE_PARTY_RING_HOURS_PT, callChefPhone, withinRingHours, type ChefCallOutcome } from "@/lib/callback-ring"
 import { classifyChefText, type ChefTextKind } from "@/lib/chef-inbound"
 import { SHEET_SEND_FAILED, sheetHeld, sheetReachedChef, sheetSendErrorZh, thatPartyZh, type PartyRef, type SheetLink } from "@/lib/chef-notify"
-import { wallToInstant } from "@/lib/first-response"
+import { cityOf } from "@/lib/customers"
+import { ptDate, wallToInstant } from "@/lib/first-response"
+import { toE164 } from "@/lib/sms-thread"
 import { loadStaffContacts, staffOnNumber, type StaffContact } from "@/lib/staff-phones"
 
 // chef_change_notices, this side of it (order-flow rebuild 2026-11-11, D-1111-03).
@@ -17,8 +19,10 @@ import { loadStaffContacts, staffOnNumber, type StaffContact } from "@/lib/staff
 // This side closes the loop:
 //   - the chef's "1" stamps acked_at (the SMS webhook calls ackNoticesFromPhone)
 //   - a notice still open two hours after it went shows in the inbox
-//   - one still open three hours before the party rings the owner's App
-//     through the callback ring (lead-watch calls ringUnackedNotices)
+//   - one still open three hours before the party phones the chef himself, in
+//     Mandarin (lead-watch calls ringUnackedNotices). Until 2026-12-12 it rang
+//     the owner's App through the callback ring; the owner: 「以后给师傅打电话
+//     不要给我打」
 //   - a notice whose text never went out (no sms_sid, summary starting
 //     【短信没发出去：) shows at once: he has not been told. His link still opens
 //     the order as it stands, with the change on top (FailedGroup.holdsSheet);
@@ -28,7 +32,7 @@ import { loadStaffContacts, staffOnNumber, type StaffContact } from "@/lib/staff
 //     reassigning makes (D-1112-01), or a sheet text that bounced (loadSheetless)
 //
 // The table arrives with card A. Until it exists every read here comes back
-// empty and every write is a no-op: nothing shows, nothing rings, nothing breaks.
+// empty and every write is a no-op: nothing shows, nobody is called, nothing breaks.
 
 export type ChefNotice = {
   id: string
@@ -42,11 +46,12 @@ export type ChefNotice = {
   /** Not in the contract; read when the table has it, for a failed row with no sent_at. */
   created_at?: string | null
 }
-export type NoticeOrder = PartyRef & { order_status: string | null; customer_phone?: string | null }
+/** No customer phone in here: the alarm calls the chef's own number and nobody else's (2026-12-12). */
+export type NoticeOrder = PartyRef & { order_status: string | null }
 
 /** A notice this old with no "1" is listed for a person. */
 export const NOTICE_LIST_AFTER_MS = 2 * 3600_000
-/** This close to the start an open notice is urgent: the owner's App rings. */
+/** This close to the start an open notice is urgent: lead-watch phones the chef (the owner's App until 2026-12-12). */
 export const NOTICE_RING_BEFORE_MS = 3 * 3600_000
 /** ...but not in the first minutes after it went out: the chef has to be able to read it and answer. */
 export const NOTICE_RING_GRACE_MS = 15 * 60_000
@@ -354,7 +359,7 @@ export type NoticeBoard = { waiting: NoticeGroup[]; failed: FailedGroup[]; sheet
  * Open notices for chefs who are still on the party. A chef who was taken off
  * it after the notice went (reassigned, or the party cancelled) has nothing
  * left to confirm and no sheet to be missing: his notice must not sit on the
- * list or ring the owner about a party he is not cooking. A failed send is
+ * list or have him phoned about a party he is not cooking. A failed send is
  * dropped once what it had to say has reached him (sheetReachedSince: the
  * sheet sent again, or he opened his link since) - and comes back if the
  * re-send's own text fails, because then it has not. Each failed send that
@@ -415,7 +420,7 @@ export async function loadOpenNoticeGroups(supabase: SupabaseClient, now = Date.
 export type NoticeState = {
   /** Belongs on the list: two hours without a "1", or urgent. */
   show: boolean
-  /** Three hours or less to the start and still no "1": ring. */
+  /** Three hours or less to the start and still no "1": the inbox rings and lead-watch phones the chef. */
   urgent: boolean
   waitedMinutes: number
   /** Hours until the party starts; null when the order has no date. */
@@ -443,8 +448,8 @@ export function noticeState(group: Pick<NoticeGroup, "oldestSentAt">, order: Pic
 /**
  * Where a failed send stands. It shows from the moment it failed - there is no
  * two-hour wait for a text that never went and no grace for a chef to answer
- * it. `urgent` (three hours to the start) is when lead-watch also calls the
- * owner. Same ends as any notice: a cancelled order, a party an hour in.
+ * it. `urgent` (three hours to the start) is when lead-watch also phones the
+ * chef. Same ends as any notice: a cancelled order, a party an hour in.
  */
 export function failedSendState(group: Pick<FailedGroup, "at">, order: Pick<NoticeOrder, "event_start" | "order_status"> | null | undefined, now: number): NoticeState {
   const waitedMinutes = group.at ? Math.max(0, Math.round((now - Date.parse(group.at)) / 60_000)) : 0
@@ -468,7 +473,7 @@ export function noticeSummary(group: { notices: ChefNotice[] }, max = 140): stri
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
-const ORDER_COLUMNS = "id, order_no, customer_name, customer_phone, event_start, event_address, order_status, source_metadata"
+const ORDER_COLUMNS = "id, order_no, customer_name, event_start, event_address, order_status, source_metadata"
 
 export async function loadNoticeOrders(supabase: SupabaseClient, orderIds: string[]): Promise<Map<string, NoticeOrder>> {
   const ids = [...new Set(orderIds)]
@@ -555,18 +560,32 @@ export async function onStaffText(
   return { kind, acked: out.acked, orderIds: out.orderIds }
 }
 
-// ---- three hours before the party: ring the owner -------------------------------
+// ---- three hours before the party: phone the chef --------------------------------
+// Until 2026-12-12 this rang the owner's App through the callback ring (lib/callback-ring.ts
+// requestCallback). The owner, that day: 「以后给师傅打电话 不要给我打」. Now the chef's own phone
+// rings, once, with a short message in Mandarin; the owner's App is not rung for it at all.
 
 export type NoticeRing = {
   orderId: string
   orderNo: string | null
   staffId: string
   chef: string
+  /** What is wrong, for whoever reads the sweep's report (noticeAlarmText and the two below: what the owner's ring used to say). */
   why: string
   notices: string[]
   /** The text never reached him (he was not told; his link may still open - see FailedGroup.holdsSheet), as opposed to "has not confirmed". */
   failedSend?: boolean
-  rang: boolean
+  /** Who is phoned: the chef, on his own number. */
+  via: "chef_call"
+  /** The owner's App: never rung for this since 2026-12-12. Kept for readers of the old shape. */
+  rang: false
+  /** Twilio took the call to the chef. */
+  called: boolean
+  callSid?: string
+  /** His number, E.164: the one called, or the one a dry run would call. Never the customer's. */
+  to?: string
+  /** What he hears, said twice (lib/callback-ring.ts spokenTwiml). */
+  text: string
   skipped?: string
   error?: string
   dryRun?: boolean
@@ -574,13 +593,13 @@ export type NoticeRing = {
 
 const MARK = (noticeId: string) => `cn:ring:${noticeId}`
 
-/** What the ring says (the callback's `why`): who has not confirmed which party. */
+/** Who has not confirmed which party: the sweep's `why` (until 2026-12-12, what the owner's ring said). */
 export function noticeAlarmText(chef: string, order: PartyRef): string {
   return `${CHEF_NOTICE_WHY}：${chef} 还没确认 ${thatPartyZh(order)}的改动，派对不到 3 小时就开始。`
 }
 
 /**
- * The same ring for a text that never went out: he cannot confirm what he has not seen. `holdsSheet` (the
+ * The same for a text that never went out: he cannot confirm what he has not seen. `holdsSheet` (the
  * usual case since 2026-11-13): his link opens the order as it stands with the change on top, and nobody
  * told him to look. Otherwise he has no sheet he can open.
  */
@@ -595,39 +614,88 @@ export function sheetlessAlarmText(chef: string, order: PartyRef): string {
   return `${CHEF_NOTICE_WHY}：${chef} 没收到 ${thatPartyZh(order)}的备料单，手里没有能打开的，派对不到 3 小时就开始。`
 }
 
+// What the chef hears. Short, said twice, no brackets (a voice reads them out or swallows them), and
+// the party the way he knows it: the day and time in words by the Pacific calendar, and the town as
+// the address has it - "今天晚上6点 Glendora 那场", "12月13号下午4点半 Irvine 那场".
+
+/** "今天晚上6点", "今天下午4点半", "12月13号凌晨12点半": the start in words; the day alone while the time is still to be confirmed. */
+export function spokenWhenZh(order: Pick<PartyRef, "event_start" | "source_metadata">, now: number): string {
+  const ms = order.event_start ? Date.parse(order.event_start) : NaN
+  if (!Number.isFinite(ms)) return ""
+  // event_start is the PT wall clock stored as UTC: its UTC fields are the party's own date and time.
+  const d = new Date(ms)
+  const day = d.toISOString().slice(0, 10) === ptDate(now) ? "今天" : `${d.getUTCMonth() + 1}月${d.getUTCDate()}号`
+  if ((order.source_metadata ?? {}).event_time_tbd === true) return day
+  const h = d.getUTCHours()
+  const m = d.getUTCMinutes()
+  const part = h < 5 ? "凌晨" : h < 12 ? "上午" : h === 12 ? "中午" : h < 18 ? "下午" : "晚上"
+  const minutes = m === 0 ? "" : m === 30 ? "半" : `${String(m).padStart(2, "0")}分`
+  return `${day}${part}${h % 12 === 0 ? 12 : h % 12}点${minutes}`
+}
+
+/** "今天晚上6点 Glendora 那场". No customer name: it would need brackets, and the time and the town are enough for him. */
+function spokenPartyZh(order: PartyRef, now: number): string {
+  const label = [spokenWhenZh(order, now), cityOf(order.event_address) ?? ""].filter(Boolean).join(" ")
+  return `${label}${/[A-Za-z0-9]$/.test(label) ? " " : ""}那场`
+}
+
+const CALL_OPENS = "Real Hibachi 提醒："
+
+/** He has not confirmed the change: read the change text, answer 1. */
+export function noticeCallText(order: PartyRef, now: number): string {
+  return `${CALL_OPENS}${spokenPartyZh(order, now)}单子改了，请看短信里的改单通知，看完回 1。`
+}
+
 /**
- * lead-watch's sweep: every notice still unconfirmed three hours before its
- * party rings the owner's App once, through the existing callback ring (which
- * rings again every ten minutes, three times at most, until he picks up).
- * One ring per chef per party; cn:ring:<notice id> in lead_watch_notified keeps
- * it from starting over on the next sweep. A chef whose text never went out
- * rings the same way, with its own words, and stands in for his unconfirmed
- * texts on that party. The callback lives on the order's lead; when that lead
- * already has a customer's own request open, this waits for the next sweep
- * rather than hide behind it.
+ * The change text never reached him. `holdsSheet`: the link he already has opens the order with the change on
+ * top - open it. Otherwise he has no sheet he can open, and hears what sheetlessCallText says.
+ */
+export function failedSendCallText(order: PartyRef, now: number, holdsSheet = false): string {
+  return holdsSheet
+    ? `${CALL_OPENS}${spokenPartyZh(order, now)}单子改了，改单短信没发到你手机。请打开之前那条备料单链接，改动在最上面，看完回 1。`
+    : sheetlessCallText(order, now)
+}
+
+/** No sheet he can open: text back the number that called him (the 213 line) and it is sent again. */
+export function sheetlessCallText(order: PartyRef, now: number): string {
+  return `${CALL_OPENS}${spokenPartyZh(order, now)}的备料单短信没发到你手机。请给这个号码回个短信，我们重新发给你。`
+}
+
+/**
+ * lead-watch's sweep: every notice still unconfirmed three hours before its party - a change text he has not
+ * answered, one that never reached him, a sheet that never did - phones that chef on his own number, once, with
+ * a short Mandarin message said twice (lib/callback-ring.ts callChefPhone). One call per chef per party: once
+ * Twilio has taken the call, cn:ring:<notice id> in lead_watch_notified keeps the next sweep from calling again;
+ * only a new change (a new notice) calls again. A chef whose text never went out is called with its own words,
+ * and that call stands in for his unconfirmed texts on that party.
+ *
+ * Nothing is marked unless a call went out, so a later sweep tries again: outside 7 AM - midnight Pacific
+ * (quiet_hours), with no number of his on file (no_chef_phone - never the customer's number; the line stays in
+ * the inbox), or when Twilio did not take the call (nobody's phone rang). The retries end when the party starts.
+ * A dry run says the same - whom, and what he would hear - and neither calls nor writes.
  */
 export async function ringUnackedNotices(
   supabase: SupabaseClient,
   now = Date.now(),
   opts: {
     dryRun?: boolean
-    request?: (supabase: SupabaseClient, input: { leadId: string; phone: string; name: string; why: string; source: string }) => Promise<RingOutcome>
-    openOf?: typeof openCallback
+    /** Places the call: Twilio (callChefPhone), unless a test stands in for it. */
+    call?: (input: { to: string; text: string }) => Promise<ChefCallOutcome>
   } = {},
 ): Promise<NoticeRing[]> {
   const board = await loadNoticeBoard(supabase, now)
   if (!board.waiting.length && !board.failed.length && !board.sheetless.length) return []
   const orders = await loadNoticeOrders(supabase, [...board.waiting, ...board.failed, ...board.sheetless].map((g) => g.orderId))
-  // Only while there is still time to act on it: once the party has started the list keeps it, the phone does not ring.
+  // Only while there is still time to act on it: once the party has started the list keeps it, nobody is called.
   const ahead = (s: NoticeState) => s.urgent && s.hoursToParty !== null && s.hoursToParty > 0
   const failedDue = board.failed.filter((g) => ahead(failedSendState(g, orders.get(g.orderId), now)))
   const sheetlessDue = board.sheetless.filter((g) => ahead(failedSendState(g, orders.get(g.orderId), now)))
   const failedPairs = new Set([...failedDue, ...sheetlessDue].map(pairKey))
   const waitingByPair = new Map(board.waiting.map((g) => [pairKey(g), g]))
   const idsOf = (notices: ChefNotice[]) => notices.map((n) => n.id)
-  // `ids` name what the owner is being told about, for the once-only marks: notice ids, or the failed send.
+  // `ids` name what the chef is being called about, for the once-only marks: notice ids, or the failed send.
   const due: Array<{ orderId: string; staffId: string; ids: string[]; failedSend: boolean; sheetless?: boolean; holdsSheet?: boolean }> = [
-    // The owner hears about this chef and this party once: his unconfirmed texts ride along with the failed one.
+    // He is called about this party once: his unconfirmed texts ride along with the failed one.
     ...failedDue.map((g) => ({ orderId: g.orderId, staffId: g.staffId, ids: idsOf([...g.notices, ...(waitingByPair.get(pairKey(g))?.notices ?? [])]), failedSend: true, holdsSheet: g.holdsSheet })),
     ...sheetlessDue.map((g) => ({ orderId: g.orderId, staffId: g.staffId, ids: [`sheet:${g.mark}`, ...idsOf(waitingByPair.get(pairKey(g))?.notices ?? [])], failedSend: true, sheetless: true })),
     ...board.waiting
@@ -639,8 +707,8 @@ export async function ringUnackedNotices(
   const { data: marks } = await supabase.from("lead_watch_notified").select("key").in("key", keys)
   const marked = new Set(((marks ?? []) as Array<{ key: string }>).map((r) => r.key))
   const staff = new Map((await loadStaffContacts(supabase)).map((s) => [s.id, s]))
-  const request = opts.request ?? requestCallback
-  const openOf = opts.openOf ?? openCallback
+  const call = opts.call ?? callChefPhone
+  const awake = withinRingHours(now, LIVE_PARTY_RING_HOURS_PT)
 
   const out: NoticeRing[] = []
   for (const g of due) {
@@ -650,27 +718,43 @@ export async function ringUnackedNotices(
     const who = staff.get(g.staffId)
     const chef = who?.name ?? "师傅"
     const why = g.sheetless ? sheetlessAlarmText(chef, order) : g.failedSend ? failedSendAlarmText(chef, order, g.holdsSheet === true) : noticeAlarmText(chef, order)
-    const base = { orderId: g.orderId, orderNo: order.order_no ?? null, staffId: g.staffId, chef, why, notices: fresh, ...(g.failedSend ? { failedSend: true } : {}) }
-    const leadId = String((order.source_metadata ?? {}).lead_id ?? "")
-    if (!/^[0-9a-f-]{36}$/i.test(leadId)) {
-      out.push({ ...base, rang: false, skipped: "no_lead" })
+    const text = g.sheetless ? sheetlessCallText(order, now) : g.failedSend ? failedSendCallText(order, now, g.holdsSheet === true) : noticeCallText(order, now)
+    // His own number and nobody else's (the owner's ring used to borrow the customer's when he had none).
+    const to = toE164(who?.phone ?? null)
+    const base: NoticeRing = {
+      orderId: g.orderId,
+      orderNo: order.order_no ?? null,
+      staffId: g.staffId,
+      chef,
+      why,
+      notices: fresh,
+      ...(g.failedSend ? { failedSend: true } : {}),
+      via: "chef_call",
+      rang: false,
+      called: false,
+      ...(to ? { to } : {}),
+      text,
+      ...(opts.dryRun ? { dryRun: true } : {}),
+    }
+    if (!to) {
+      out.push({ ...base, skipped: "no_chef_phone" })
+      continue
+    }
+    if (!awake) {
+      out.push({ ...base, skipped: "quiet_hours" })
       continue
     }
     if (opts.dryRun) {
-      out.push({ ...base, rang: false, dryRun: true })
+      out.push(base)
       continue
     }
-    const already = await openOf(supabase, leadId)
-    if (already && !isChefNoticeAlarm(already.why)) {
-      out.push({ ...base, rang: false, skipped: "customer_callback_open" })
-      continue
+    const res = await call({ to, text })
+    // Marked only once Twilio has the call: when it did not, nobody's phone rang and the next sweep tries again.
+    if (res.called) {
+      const at = new Date(now).toISOString()
+      await supabase.from("lead_watch_notified").upsert(fresh.map((id) => ({ key: MARK(id), kind: "cn", notified_at: at })), { onConflict: "key" })
     }
-    // The chef's number rides on the request: an answered call to him after it closes the alarm.
-    // (The ring needs some number on file to go out at all; the customer's stands in when the chef has none.)
-    const res = await request(supabase, { leadId, phone: who?.phone || order.customer_phone || "", name: chef, why, source: `chef_notice:${fresh[0]}` })
-    const at = new Date(now).toISOString()
-    await supabase.from("lead_watch_notified").upsert(fresh.map((id) => ({ key: MARK(id), kind: "cn", notified_at: at })), { onConflict: "key" })
-    out.push({ ...base, rang: res.rang, ...(res.skipped ? { skipped: res.skipped } : {}), ...(res.error ? { error: res.error } : {}) })
+    out.push({ ...base, called: res.called, ...(res.callSid ? { callSid: res.callSid } : {}), ...(res.skipped ? { skipped: res.skipped } : {}), ...(res.error ? { error: res.error } : {}) })
   }
   return out
 }

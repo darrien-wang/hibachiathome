@@ -1019,7 +1019,10 @@ async function runWatch(supabase: AnySupabase, dryRun: boolean, cronCaller: bool
   // ---- 师傅没确认改动 (2026-11-11, D-1111-03) ------------------------------
   // A change to a party inside 72 hours is texted to its chef, who replies 1 (the invoice app
   // sends it and files chef_change_notices). One still unconfirmed three hours before the start
-  // rings the owner's App here, once per chef per party; like any open callback it rings once.
+  // phones that chef himself here, once per chef per party, in Mandarin (owner 2026-12-12:
+  // 「以后给师傅打电话 不要给我打」 - until then it rang the owner's App). noticeRings lists each
+  // call: to whom (`to`), what he hears (`text`), `called`, or why not (`skipped` / `error`);
+  // `rang` (the owner) is always false. A dry run lists the same and calls nobody, writes nothing.
   // Nothing to read until that table exists (lib/chef-notices.ts).
   const noticeRings = await ringUnackedNotices(supabase, now, { dryRun }).catch(() => [])
   const callbackRings = dryRun ? [] : await ringOpenCallbacks(supabase, now)
