@@ -6,6 +6,8 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin"
 import { splitCardPayment, checkoutDescription, dollars } from "@/lib/pay-link-math"
 import { loadPayContext } from "@/lib/pay-balance"
 import { paidGratuityCents, stripeSessionTipFetcher } from "@/lib/paid-gratuity"
+import { balancePaymentMethodConfiguration, createSavedCardCheckout, orderStripeCustomerId } from "@/lib/saved-card-checkout"
+import { isPreBranchDeployment } from "@/lib/runtime-env"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -23,6 +25,10 @@ export const dynamic = "force-dynamic"
 //
 // 付款成功由 Stripe webhook 记账（flow=balance_payment）。这里额外把拆出来的
 // 小费写回订单，因为 webhook 只知道总额、拆不出小费，而师傅结算要这个数。
+//
+// 刷卡就存卡（老板 2026-12-12「以后只要卡付 就得能够再次扣款」）：两种结账都
+// 走 lib/saved-card-checkout.ts——存到 Stripe Customer 上（订单已有的优先）、
+// 只收卡号、付款按钮上方一句留卡说明；到账时 webhook 把卡记到订单上。
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MIN_AMOUNT = 1
@@ -89,13 +95,14 @@ export async function POST(request: NextRequest) {
   }
   const amount = Math.round(raw * 100) / 100
 
+  const paymentMethodConfiguration = balancePaymentMethodConfiguration(process.env, isPreBranchDeployment())
+
   if (!orderId) {
     // 对不上订单：照收，metadata 里带够人工归属要的信息。
     try {
       const stripe = getStripeServerClient()
-      const session = await stripe.checkout.sessions.create({
+      const session = await createSavedCardCheckout(stripe, {
         mode: "payment",
-        payment_method_types: ["card"],
         success_url: BALANCE_SUCCESS_URL,
         cancel_url: "https://www.realhibachi.com/pay",
         line_items: [
@@ -121,7 +128,11 @@ export async function POST(request: NextRequest) {
             .join(" · "),
           order_match: orderMatch,
         },
-      })
+      }, {
+        paymentMethodConfiguration,
+        paymentIntentMetadata: { flow: "balance_payment", order_match: orderMatch },
+        paymentIntentDescription: payerName ? `Real Hibachi payment — ${payerName}` : "Real Hibachi payment",
+      }, "pay/session")
       if (!session.url) throw new Error("no session url")
       return NextResponse.json({ ok: true, url: session.url })
     } catch (error) {
@@ -155,10 +166,10 @@ export async function POST(request: NextRequest) {
     const stripe = getStripeServerClient()
     const name = (order.customerName ?? ctx.clientName ?? "").trim().slice(0, 80)
     const onlyTip = split.towardBalanceCents === 0
-    const session = await stripe.checkout.sessions.create({
+    // The card is saved on the order's Customer when the lock made one, so all its cards stay together.
+    const customerId = await orderStripeCustomerId(getSupabaseAdmin(), order.id)
+    const session = await createSavedCardCheckout(stripe, {
       mode: "payment",
-      // Card only - no Link. See app/api/deposit/start/route.ts for why.
-      payment_method_types: ["card"],
       success_url: BALANCE_SUCCESS_URL,
       cancel_url: "https://www.realhibachi.com/pay?o=" + orderId,
       line_items: [
@@ -205,7 +216,12 @@ export async function POST(request: NextRequest) {
         // 师傅结算要拆小费，总额拆不出来，所以单独带一份。
         chef_gratuity_cents: String(split.tipCents),
       },
-    })
+    }, {
+      customerId,
+      paymentMethodConfiguration,
+      paymentIntentMetadata: { flow: "balance_payment", order_id: order.id, order_no: order.orderNo ?? "" },
+      paymentIntentDescription: `Real Hibachi ${onlyTip ? "chef gratuity" : "balance"}${order.orderNo ? ` — ${order.orderNo}` : ""}`,
+    }, "pay/session")
     if (!session.url) throw new Error("no session url")
 
     // 记下拆出来的小费。写的是"填了"不是"付了"，工作台上标注了状态。

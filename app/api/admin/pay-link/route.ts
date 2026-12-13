@@ -3,6 +3,8 @@ import { resolveAdminActor } from "@/lib/admin-auth"
 import { getStripeServerClient } from "@/lib/stripe-server"
 import { BALANCE_SUCCESS_URL } from "@/lib/balance-receipt"
 import { createServerSupabaseClient } from "@/lib/supabase"
+import { balancePaymentMethodConfiguration, createSavedCardCheckout, orderStripeCustomerId } from "@/lib/saved-card-checkout"
+import { isPreBranchDeployment } from "@/lib/runtime-env"
 
 export const dynamic = "force-dynamic"
 
@@ -140,10 +142,12 @@ export async function POST(request: NextRequest) {
 
   try {
     const stripe = getStripeServerClient()
-    const session = await stripe.checkout.sessions.create({
+    // Owner 2026-12-12 「以后只要卡付 就得能够再次扣款」: the card is saved (on the order's Customer when
+    // it has one), cards only, one sentence above Pay - lib/saved-card-checkout.ts. James paid his whole
+    // party through one of these links on 12/9 and his card could not be charged again.
+    const customerId = await orderStripeCustomerId(createServerSupabaseClient(), linked.order?.id)
+    const session = await createSavedCardCheckout(stripe, {
       mode: "payment",
-      // Card only - no Link. See app/api/deposit/start/route.ts for why.
-      payment_method_types: ["card"],
       // A balance payment is not a deposit: the deposit success page fires
       // deposit tracking and speaks deposit language.
       success_url: BALANCE_SUCCESS_URL,
@@ -173,7 +177,15 @@ export async function POST(request: NextRequest) {
         order_source_ref: linked.order?.source_ref ?? "",
         order_match: linked.order ? (body.orderId ? "by_order_id" : "by_contact") : `unmatched:${linked.reason ?? "unknown"}`,
       },
-    })
+    }, {
+      customerId,
+      paymentMethodConfiguration: balancePaymentMethodConfiguration(process.env, isPreBranchDeployment()),
+      paymentIntentMetadata: {
+        flow: "balance_payment",
+        ...(linked.order ? { order_id: linked.order.id, order_no: linked.order.order_no ?? "" } : {}),
+      },
+      paymentIntentDescription: `Real Hibachi balance${linked.order?.order_no ? ` — ${linked.order.order_no}` : name ? ` — ${name}` : ""}`,
+    }, "admin/pay-link")
     if (!session.url) throw new Error("no session url")
     return NextResponse.json({
       ok: true,

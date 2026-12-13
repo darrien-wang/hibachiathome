@@ -22,6 +22,7 @@ import { isChatgptCapiConfigured, sendChatgptDepositConversion } from "@/lib/cha
 import { isOpsEmailEffectivelyHandled, sendSupportNotificationEmail, type OpsEmailDeliveryResult, customerMailFrom, customerMailbox } from "@/lib/ops-notifications"
 import { handlePaymentFailure, isPaymentFailureEvent } from "@/lib/payment-failure"
 import { LOCK_CHANGE_TERMS, describeSavedCard, lockBookingUpdate, savedCardFromPaymentIntent } from "@/lib/lock-deposit"
+import { saveBalanceCardToOrder } from "@/lib/saved-card-checkout"
 import { ledgerProjection, type LedgerRow } from "@/lib/payment-ledger"
 import { recomputePaidGratuity, stripeSessionTipFetcher, tipFromMetadata } from "@/lib/paid-gratuity"
 import { getRuntimeEnvironmentTag, isPreBranchDeployment, shouldSuppressExternalNotifications } from "@/lib/runtime-env"
@@ -1441,6 +1442,23 @@ async function handleBalancePaymentCompleted(
   if (orderError) return alertUnattributed(`order_lookup_failed:${orderError.message}`)
   if (!order) return alertUnattributed(`order_not_found:${orderId}`)
   if (!order.source_ref) return alertUnattributed(`order_has_no_source_ref:${order.order_no ?? orderId}`)
+
+  // Owner 2026-12-12 「以后只要卡付 就得能够再次扣款」: the card this checkout saved goes on the order,
+  // in the columns the lock deposit's card uses (lib/saved-card-checkout.ts), so a later charge knows
+  // which card. Never throws: the payment is booked whatever happens here.
+  const savedCard = await saveBalanceCardToOrder({
+    stripe: getStripeServerClient(),
+    supabase,
+    orderId: order.id,
+    paymentIntentId,
+    sessionCustomer: session.customer,
+  })
+  if (!savedCard.saved && savedCard.reason !== "card_not_saved") {
+    console.warn("[stripe/webhook] The card saved with a balance payment was not written to the order.", {
+      orderNo: order.order_no,
+      reason: savedCard.reason,
+    })
+  }
 
   // Staff have been entering these Stripe payments by hand ever since the
   // webhook dropped them, and that habit will outlive this fix. Any settled
