@@ -189,3 +189,19 @@ test("a chef with no party this week keeps his row: the board needs a cell to dr
   assert.deepEqual(r.rows, ["bling", "blu", "steven"])
   assert.equal(r.offParties, 0)
 })
+
+test("a slot held by someone who can't be dispatched any more shows as unassigned and gets replaced (owner 2026-12-13)", () => {
+  // Lilibeth 12/16 要两位：Gary + 12/09 离职的 Emliy。Emliy 那一位要在未派里出来。
+  const chefs: BoardChef[] = [
+    { id: "gary", name: "Gary", active: true, canHelp: true },
+    { id: "emliy", name: "Emliy", active: false, canHelp: true },
+    { id: "blu", name: "Blu", active: true, canHelp: true },
+  ]
+  const d: BoardDay = { ...day([stop("lili", "12:00", ["gary", "emliy"], { plan: { chefs: 2 }, guests: 28 })]), chefs }
+  assert.deepEqual(unassignedGroups(d, []).singles, ["lili"])
+  const c = checkMove(d, { orderId: "lili", from: null, to: "blu" }, ctx)
+  assert.equal(c.block, null)
+  assert.deepEqual(teamsAfterGroup(d, { orderIds: ["lili"], from: null, to: "blu" }, [], "unassign"), [{ orderId: "lili", team: ["gary", "blu"] }])
+  // 名单里没给 chefs 的老数据照旧：两位都算派了
+  assert.deepEqual(unassignedGroups(day([stop("lili", "12:00", ["gary", "emliy"], { plan: { chefs: 2 } })]), []).singles, [])
+})

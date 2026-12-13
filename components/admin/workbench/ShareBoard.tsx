@@ -8,7 +8,7 @@ import { addDays, dowZh, md, ptToday } from "./helpers"
 import { headsText } from "@/lib/party-heads"
 import { hoursToParty } from "@/lib/dispatch-plan-order"
 import { ROTATION, TARGET_CHEFS, TARGET_MAX, TARGET_MIN } from "@/lib/chef-share"
-import { boardRows, checkGroupMove, teamsAfterGroup, unassignedGroups, weekHeads, type BoardChef, type BoardDay, type BoardStop, type GroupMove, type MoveCheck } from "@/lib/share-move"
+import { boardRows, checkGroupMove, offHolders, shortOf, teamsAfterGroup, unassignedGroups, weekHeads, type BoardChef, type BoardDay, type BoardStop, type GroupMove, type MoveCheck } from "@/lib/share-move"
 
 // 份额页 · 拖单调人数（老板 2026-11-14「能够简单的分配每周的总人数，自主的给某些师傅加单和减单」）。
 //
@@ -109,7 +109,7 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
   const stopsIn = (chef: string | null, date: string) => {
     const d = days[date]
     if (!d) return []
-    if (chef === null) return d.stops.filter((s) => s.chefIds.length < Math.max(1, s.plan.chefs))
+    if (chef === null) return d.stops.filter((s) => shortOf(d, s) > 0)
     return d.stops.filter((s) => s.chefIds.includes(chef))
   }
 
@@ -219,7 +219,9 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
 
   const card = (s: BoardStop, chef: string | null, date: string) => {
     const share = chef === null ? s.guests : s.guests / Math.max(1, s.chefIds.length)
-    const short = Math.max(1, s.plan.chefs) - s.chefIds.length
+    const d0 = days[date]
+    const short = d0 ? shortOf(d0, s) : Math.max(1, s.plan.chefs) - s.chefIds.length
+    const replaces = chef === null && d0 ? offHolders(d0, s) : []
     const picked = !!drag && !drag.group && drag.orderIds[0] === s.id && drag.from === chef
     return (
       <div
@@ -265,6 +267,7 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
           {headsText(Math.round(share * 10) / 10)} 人{s.chefIds.length > 1 && chef !== null ? `/${headsText(s.guests)}` : ""}
           {s.difficulty && s.difficulty.score >= 3 ? <span style={{ color: s.difficulty.score >= 4 ? "var(--color-accent)" : undefined }}> · 难{s.difficulty.score}</span> : null}
           {chef === null && s.chefIds.length > 0 ? <span style={{ color: "var(--color-accent)" }}> · 缺{short}</span> : null}
+          {replaces.length ? <span style={{ color: "var(--color-accent)" }}> · 替 {replaces.map(nameOf).join("、")}</span> : null}
         </div>
         {picked ? (
           // 触屏没有双击：拿起来的单多一个「打开订单」（iPad 2026-11-26）。

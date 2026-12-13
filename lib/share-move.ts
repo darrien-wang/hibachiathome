@@ -36,6 +36,22 @@ export type BoardDay = {
   /** drive[i][j]：第 i 场开到第 j 场几分钟，按 stops 的顺序；定位不到是 null。 */
   drive: Array<Array<number | null>>
   params: BoardParams
+  /** 这天接口给的员工名单（day-map chefs），用来认出挂在单上的不可派的人。 */
+  chefs?: BoardChef[]
+}
+
+/**
+ * 不可派的人（停用、离职、后勤）挂着的位置算空位（老板 2026-12-13「gary 这一单应该还有未派 为啥不见了」：
+ * Lilibeth 12/16 要两位师傅，另一位是 12/09 离职的 Emliy，她那行收起来了，看起来像没缺人）。
+ * 这种位置在未派里出来，标"替 谁"；从未派拖给谁，就把那位不可派的人换下来。名单里没有的 id 当可派。
+ */
+export function offHolders(day: BoardDay, s: BoardStop): string[] {
+  const off = new Set((day.chefs ?? []).filter((c) => !(c.active && c.canHelp)).map((c) => c.id))
+  return s.chefIds.filter((id) => off.has(id))
+}
+/** 这单还缺几位（不可派的人占的位置算缺）。 */
+export function shortOf(day: BoardDay, s: BoardStop): number {
+  return Math.max(1, s.plan.chefs) - (s.chefIds.length - offHolders(day, s).length)
 }
 
 /** from / to 是师傅 id；null = 未派那一行。 */
@@ -108,7 +124,7 @@ export function checkMove(day: BoardDay, m: Move, ctx: { nameOf: (id: string) =>
   if (m.from !== null && !stop.chefIds.includes(m.from)) return { ...none, block: `${ctx.nameOf(m.from)} 已经不在这单上了，刷新一下` }
   if (m.to !== null && stop.chefIds.includes(m.to)) return { ...none, block: `${ctx.nameOf(m.to)} 已经在这单上了` }
   if (m.to !== null && !ctx.activeIds.has(m.to)) return { ...none, block: `${ctx.nameOf(m.to)} 现在不在可派名单里` }
-  if (m.from === null && stop.chefIds.length >= Math.max(1, stop.plan.chefs)) return { ...none, block: "这单师傅已经派够了" }
+  if (m.from === null && shortOf(day, stop) <= 0) return { ...none, block: "这单师傅已经派够了" }
 
   const warnings: string[] = []
   let clashes: string[] = []
@@ -183,7 +199,7 @@ export function checkGroupMove(day: BoardDay, m: GroupMove, ctx: { nameOf: (id: 
     const gone = group.filter((s) => !s.chefIds.includes(m.from!))
     if (gone.length) return { ...none, block: `${ctx.nameOf(m.from)} 已经不在 ${label(gone)} 上了，刷新一下` }
   } else {
-    const full = group.filter((s) => s.chefIds.length >= Math.max(1, s.plan.chefs))
+    const full = group.filter((s) => shortOf(day, s) <= 0)
     if (full.length) return { ...none, block: `${label(full)} 师傅已经派够了` }
   }
   if (m.to !== null) {
@@ -247,7 +263,13 @@ export function teamsAfterGroup(day: BoardDay, m: GroupMove, clashes: string[], 
   const teamOf = (id: string) => day.stops.find((s) => s.id === id)?.chefIds ?? []
   const out: Array<{ orderId: string; team: string[] }> = []
   for (const oid of m.orderIds) {
-    const main = teamOf(oid).filter((id) => id !== m.from)
+    let main = teamOf(oid).filter((id) => id !== m.from)
+    if (m.from === null && m.to !== null) {
+      // 从未派拖来的：先占不可派的人留下的位置，把他换下来（一次换一个）
+      const s = day.stops.find((x) => x.id === oid)
+      const gone = s ? offHolders(day, s)[0] : undefined
+      if (gone && s && s.chefIds.length >= Math.max(1, s.plan.chefs)) main = main.filter((id) => id !== gone)
+    }
     if (m.to !== null && !main.includes(m.to)) main.push(m.to)
     out.push({ orderId: oid, team: main })
   }
@@ -321,7 +343,7 @@ export function boardRows(
 export function unassignedGroups(day: BoardDay, chains: string[][]): { groups: string[][]; singles: string[] } {
   const left = new Map<string, number>()
   for (const s of day.stops) {
-    const short = Math.max(1, s.plan.chefs) - s.chefIds.length
+    const short = shortOf(day, s)
     if (short > 0) left.set(s.id, short)
   }
   const groups: string[][] = []
