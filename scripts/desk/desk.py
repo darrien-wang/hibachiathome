@@ -1650,7 +1650,36 @@ def cmd_note(a):
     _patch({"action": "add_note", "leadId": a.lead, "note": read_text_arg(a.note, a.body_file)})
 
 
-CHANNEL_NAMES = {"yelp": "Yelp", "facebook": "Facebook", "instagram": "Instagram", "airbnb": "Airbnb"}
+# Same keys as lib/channel-messages.ts CHANNEL_LABELS (owner 2026-12-14 「无人客服要全渠道跟进」):
+# a booking platform's inbox joins the patrol the day its listing goes live (workbench 渠道 tab).
+CHANNEL_NAMES = {
+    "yelp": "Yelp", "facebook": "Facebook", "instagram": "Instagram", "tiktok": "TikTok",
+    "airbnb": "Airbnb", "viator": "Viator", "getyourguide": "GetYourGuide", "gigsalad": "GigSalad",
+    "cozymeal": "Cozymeal", "batch": "Batch", "thehostco": "The Host Co",
+}
+
+
+def cmd_patrol(a):
+    """Went through one channel's inbox on the patrol (workbench 渠道 tab shows when, and goes
+    red past 75 minutes). `desk patrol --list` shows every channel, its status and last patrol."""
+    if a.list or not a.key:
+        out = site_get("/api/admin/sales-channels")
+        for c in out.get("channels") or []:
+            st = c.get("stats") or {}
+            mark = "巡查" if c.get("patrol") else "    "
+            last = (c.get("last_patrol_at") or "")[:16].replace("T", " ")
+            wait = f"  等回 {st.get('waiting')}" if st.get("waiting") else ""
+            print(f"{c['key']:<14} {c['status']:<10} {mark} {last:<16}{wait}  {c['label']}")
+        return
+    payload = {"action": "patrol", "key": a.key}
+    if a.note:
+        payload["note"] = a.note
+    try:
+        out = site_post("/api/admin/sales-channels", payload)
+    except ApiError as e:
+        print(f"FAIL  patrol {e.status} {e.payload}")
+        sys.exit(2)
+    print(f"OK    patrol  {a.key}  {out.get('last_patrol_at')}")
 
 
 def _pt_iso(s: str) -> str:
@@ -4496,16 +4525,20 @@ def main(argv=None):
     p = sp.add_parser("contacted"); p.add_argument("lead"); p.set_defaults(fn=cmd_contacted)
     p = sp.add_parser("block", help="a sales pitch: its calls to 213 are rejected before they ring")
     p.add_argument("lead"); p.add_argument("--why"); p.add_argument("--clear", action="store_true"); p.set_defaults(fn=cmd_block)
-    p = sp.add_parser("newlead", help="a lead for a Yelp / Facebook / Instagram / Airbnb / phone conversation")
-    p.add_argument("name"); p.add_argument("--via", required=True, choices=["yelp", "facebook", "instagram", "airbnb", "phone", "sms", "wechat", "walk_in", "referral", "other"])
+    p = sp.add_parser("newlead", help="a lead for a conversation on Yelp / Facebook / Instagram / TikTok / Airbnb / Viator / ... or the phone")
+    p.add_argument("name"); p.add_argument("--via", required=True, choices=[*CHANNEL_NAMES, "phone", "sms", "wechat", "walk_in", "referral", "other"])
     p.add_argument("--phone"); p.add_argument("--email"); p.add_argument("--message"); p.add_argument("--body-file")
     p.set_defaults(fn=cmd_newlead)
-    p = sp.add_parser("channel", help="copy a Yelp / Facebook / Instagram / Airbnb message into the lead's conversation")
+    p = sp.add_parser("channel", help="copy a message from a platform inbox (Yelp / Facebook / Instagram / TikTok / Airbnb / Viator / ...) into the lead's conversation")
     p.add_argument("lead"); p.add_argument("direction", choices=["in", "out"], help="in = the customer, out = us")
     p.add_argument("text", nargs="?"); p.add_argument("--via", required=True, choices=sorted(CHANNEL_NAMES))
     p.add_argument("--at", help="when the channel shows it, Pacific: 'YYYY-MM-DD HH:MM' or 'MM-DD HH:MM', ':SS' to order same-minute lines (default now)")
     p.add_argument("--author", help="who wrote it, when not the customer or Rowling"); p.add_argument("--body-file")
     p.set_defaults(fn=cmd_channel)
+    p = sp.add_parser("patrol", help="went through a channel's inbox on the patrol (workbench 渠道 tab); --list shows them all")
+    p.add_argument("key", nargs="?", help="channel key: yelp, facebook, instagram, tiktok, airbnb, viator, ...")
+    p.add_argument("--note", help="what was there, e.g. '2 new, replied'"); p.add_argument("--list", action="store_true")
+    p.set_defaults(fn=cmd_patrol)
     p = sp.add_parser("ack", help="「不用回」: a lead's messages up to now (lead id), or a chef's texts (his number)")
     p.add_argument("who", metavar="leadId|chefPhone"); p.add_argument("--clear", action="store_true"); p.set_defaults(fn=cmd_ack)
     p = sp.add_parser("chef-confirm", help="a chef confirmed a change to his party without replying 1: mark his open change notices confirmed")

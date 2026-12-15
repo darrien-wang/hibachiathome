@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { courtesyOnly, isTapback, notAQuestion } from "@/lib/courtesy-text"
 import { HINT_TYPES, hintFromRows, type HintRow } from "@/lib/lead-event-hint"
 import { holdState, loadQuiet } from "@/lib/lead-hold"
+import { CHANNEL_LABELS, isMessageChannel } from "@/lib/channel-messages"
 import { fetchLastByPeer, toE164, type LastByPeer } from "@/lib/sms-thread"
 import { CUSTOMER_FORM_TYPES, FORM_LABELS, formSummary } from "@/lib/customer-forms"
 import { getCityTravel } from "@/config/city-travel"
@@ -182,6 +183,10 @@ function replyChannel(lead: LeadRow): string | null {
   if (ch === "facebook" || src === "manual_facebook") return "Facebook"
   if (ch === "instagram" || src === "manual_instagram") return "Instagram"
   if (ch === "airbnb" || src === "manual_airbnb") return "Airbnb"
+  // TikTok and the booking platforms (2026-12-14): answered in that platform's inbox.
+  if (isMessageChannel(ch)) return CHANNEL_LABELS[ch]
+  const manual = src.startsWith("manual_") ? src.slice(7) : ""
+  if (isMessageChannel(manual)) return CHANNEL_LABELS[manual]
   return null
 }
 

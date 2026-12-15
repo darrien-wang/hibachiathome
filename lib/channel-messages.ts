@@ -15,7 +15,23 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 // Airbnb (owner 2026-11-16 「需要你再加入一个渠道的监控，回 Airbnb 的消息」): the
 // Airbnb Services listing's guest messages are answered in Airbnb's host inbox
 // and copied here the same way; nothing off-platform goes into them.
-export const CHANNEL_LABELS = { yelp: "Yelp", facebook: "Facebook", instagram: "Instagram", airbnb: "Airbnb" } as const
+// Every channel the desk answers outside SMS and e-mail (owner 2026-12-14 「无人客服要全渠道跟进」
+// 「要统一在工作台管理上」): TikTok DMs since 11-29, and each booking platform the
+// day its listing goes live. The workbench 渠道 tab (lib/sales-channels.ts) lists
+// which of them are live and when the desk last went through each inbox.
+export const CHANNEL_LABELS = {
+  yelp: "Yelp",
+  facebook: "Facebook",
+  instagram: "Instagram",
+  tiktok: "TikTok",
+  airbnb: "Airbnb",
+  viator: "Viator",
+  getyourguide: "GetYourGuide",
+  gigsalad: "GigSalad",
+  cozymeal: "Cozymeal",
+  batch: "Batch",
+  thehostco: "The Host Co",
+} as const
 export type MessageChannel = keyof typeof CHANNEL_LABELS
 
 export const CHANNEL_IN = "channel_inbound"
