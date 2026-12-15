@@ -144,7 +144,7 @@ begin
       select la.* into l from lead_attribution la where la.id::text = o.linked_lead;
       if found then
         v_channel := l.channel; v_campaign := l.utm_campaign;
-        v_sub := case when l.channel = 'marketplace_referral' then coalesce(l.lead_channel, l.lead_source) else coalesce(l.utm_campaign, l.lead_source) end;
+        v_sub := case when l.channel <> 'marketplace_referral' then coalesce(l.utm_campaign, l.lead_source) when l.lead_channel is null or l.lead_channel = 'platform' then l.lead_source else l.lead_channel end;
         v_evidence := format('linked lead %s (%s/%s): utm_source=%s utm_medium=%s gclid=%s oppref=%s page=%s', l.id, l.lead_source, l.lead_channel, l.utm_source, l.utm_medium, (l.gclid is not null), (l.oppref is not null), l.source_page);
       end if;
     end if;
@@ -159,7 +159,7 @@ begin
       limit 1;
       if found then
         v_channel := l.channel; v_campaign := l.utm_campaign;
-        v_sub := case when l.channel = 'marketplace_referral' then coalesce(l.lead_channel, l.lead_source) else coalesce(l.utm_campaign, l.lead_source) end;
+        v_sub := case when l.channel <> 'marketplace_referral' then coalesce(l.utm_campaign, l.lead_source) when l.lead_channel is null or l.lead_channel = 'platform' then l.lead_source else l.lead_channel end;
         v_evidence := format('lead %s (%s/%s): utm_source=%s utm_medium=%s gclid=%s oppref=%s page=%s', l.id, l.lead_source, l.lead_channel, l.utm_source, l.utm_medium, (l.gclid is not null), (l.oppref is not null), l.source_page);
       end if;
     end if;
@@ -193,12 +193,17 @@ as $$
            row_number() over (partition by t.lead_id order by t.occurred_at desc) as rn
     from lead_touchpoints t
     where t.touchpoint_type in ('channel_inbound', 'channel_outbound') and t.occurred_at > now() - interval '90 days'
+  ),
+  -- Wedding / directory platforms file their leads as lead_channel 'platform' + lead_source '<platform>'.
+  la as (
+    select la.*, case when la.lead_channel = 'platform' then la.lead_source else la.lead_channel end as plat
+    from lead_attribution la where la.counts_as_lead and la.first_seen_at > now() - interval '60 days'
   )
   select c.key,
-    (select count(*) from lead_attribution la where la.counts_as_lead and la.first_seen_at > now() - interval '30 days'
-       and (la.lead_channel = any(c.lead_channels) or (la.channel = any(c.acq_channels) and (cardinality(c.acq_subchannels) = 0 or la.lead_channel = any(c.acq_subchannels)))))::int,
-    (select count(*) from lead_attribution la where la.counts_as_lead and la.first_seen_at > now() - interval '60 days'
-       and (la.lead_channel = any(c.lead_channels) or (la.channel = any(c.acq_channels) and (cardinality(c.acq_subchannels) = 0 or la.lead_channel = any(c.acq_subchannels)))))::int,
+    (select count(*) from la where la.first_seen_at > now() - interval '30 days'
+       and (la.plat = any(c.lead_channels) or (la.channel = any(c.acq_channels) and (cardinality(c.acq_subchannels) = 0 or la.plat = any(c.acq_subchannels)))))::int,
+    (select count(*) from la
+       where (la.plat = any(c.lead_channels) or (la.channel = any(c.acq_channels) and (cardinality(c.acq_subchannels) = 0 or la.plat = any(c.acq_subchannels)))))::int,
     (select count(*) from orders o where o.order_status <> 'cancelled' and o.created_at > now() - interval '30 days'
        and o.acquisition_channel = any(c.acq_channels) and (cardinality(c.acq_subchannels) = 0 or o.acquisition_subchannel = any(c.acq_subchannels)))::int,
     (select count(*) from orders o where o.order_status <> 'cancelled' and o.created_at > now() - interval '60 days'
@@ -221,3 +226,15 @@ $$;
 --   from leads l where l.id::text = o.source_metadata->>'lead_id' and l.lead_channel = 'airbnb'
 --   and o.acquisition_channel = 'organic_direct' and o.acquisition_subchannel = 'no_booking';
 -- select * from rh_sweep_order_acquisition(false);
+
+-- Later on 2026-12-14 (migration sales_channels_directories): the wedding / directory platforms
+-- opened in September, plus Apple Maps and the leftover directories.
+insert into public.sales_channels (key, label, kind, status, pages, next_step, next_owner, commission, inbox, patrol, lead_channels, acq_channels, acq_subchannels, sort, notes) values
+('zola', 'Zola（婚礼）', 'marketplace', 'live', '[{"label":"Zola 主页","url":"https://www.zola.com/wedding-vendors/wedding-catering/real-hibachi"}]', '文案还写着 setup and cleanup 和抛蛋等游戏，要改成现行口径', 'owner', '免费档', '询盘邮件 + 短信提醒到 213（desk 监听）', false, '{zola}', '{marketplace_referral}', '{zola}', 48, '9/1 上线，来过 1 单'),
+('theknot', 'The Knot + WeddingWire（WeddingPro）', 'marketplace', 'live', '[{"label":"WeddingPro 后台","url":"https://pros.weddingwire.com"}]', '文案还写着 setup and cleanup 和抛蛋等游戏，要改成现行口径', 'owner', '免费档（电话网址不显示）', '询盘邮件（desk 监听）', false, '{the_knot,theknot,weddingwire}', '{marketplace_referral}', '{the_knot,theknot,weddingwire}', 49, '9/1 上线，来过 1 条线索（10/20，无效）'),
+('partyslate', 'PartySlate（活动策划目录）', 'marketplace', 'live', '[]', '文案还写着 setup and cleanup 和抛蛋等游戏，要改成现行口径', 'owner', '免费', '询盘发到 support@（desk 监听）', false, '{partyslate}', '{marketplace_referral}', '{partyslate}', 51, '9/1 上线，主要是外链'),
+('voyagela', 'VoyageLA（本地媒体自荐）', 'review', 'inquiry', '[]', '9/1 自荐，到 11/20 没回信，不再追', null, null, null, false, '{}', '{}', '{}', 63, null),
+('apple_maps', 'Apple 地图（Apple Business Connect）', 'review', 'owner_todo', '[{"label":"Apple Business Connect","url":"https://businessconnect.apple.com"}]', '还没认领：iPhone 用户在 Apple 地图和 Siri 搜 hibachi 看不到我们；要老板用自己的 Apple ID 认领', 'owner', '免费', null, false, '{}', '{}', '{}', 31, '客人以苹果用户为主'),
+('bark', 'Bark / Eventective / Patch（目录）', 'marketplace', 'planned', '[]', 'Bark 按线索收费（同 Thumbtack），不做；Eventective、Patch 只为外链，排在后面', null, null, null, false, '{}', '{}', '{}', 64, null)
+on conflict (key) do nothing;
+
