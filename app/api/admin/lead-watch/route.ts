@@ -5,6 +5,7 @@ import { escapeHtml } from "@/lib/escape-html"
 import {
   PARTY_CONTACT_FIRST_TEXT_H,
   PARTY_CONTACT_MIN_ORDER_AGE_MS,
+  PARTY_CONTACT_RECENT_H,
   PARTY_CONTACT_URGENT_H,
   PARTY_BILL_AFTER_MS,
   PARTY_BILL_LATEST_MS,
@@ -39,6 +40,7 @@ import { cityForZip } from "@/lib/zip-city"
 import { MISSED_CALL_TEXT, callWasMissed, missedCallTouchpointId } from "@/lib/missed-call"
 import { isDateClosed } from "@/lib/closed-dates"
 import { leadOnNumber } from "@/lib/merged-leads"
+import { LIVE_CONVERSATION_MS, liveConversation, talkedSince } from "@/lib/live-conversation"
 import { isBlockedNumber, loadBlockedDigits } from "@/lib/blocked-callers"
 import { sendCustomerEmail } from "@/lib/ops-notifications"
 import { blockingLine, fetchOrderLints } from "@/lib/order-lint-client"
@@ -832,11 +834,17 @@ async function runWatch(supabase: AnySupabase, dryRun: boolean, cronCaller: bool
         partyCandidates.push({ key: `pc:tbd:${o.id}`, item: { ...base, stage: "time_tbd", minutesWaiting: 0, summary: "派对时间待定，派对前要和客人定下来" }, urgent: hoursLeft <= PARTY_CONTACT_URGENT_H })
         continue
       }
-      const windowStart = start - PARTY_CONTACT_FIRST_TEXT_H * 3600_000
-      const inbound = await listTwilio(`From=${encodeURIComponent(phone)}&To=${encodeURIComponent(ours)}&DateSent%3E=${new Date(windowStart).toISOString().slice(0, 10)}`)
-      const reached = inbound.some((m) => when(m) >= windowStart)
+      // Heard from them lately (PARTY_CONTACT_RECENT_H, 2026-12-14): a text from the customer, or a
+      // call that connected, in the five days before the party - not only since the 72-hour window
+      // opened. Andrew phoned and texted four days out and still got "Please reply YES".
+      const recentStart = start - PARTY_CONTACT_RECENT_H * 3600_000
+      const inbound = await listTwilio(`From=${encodeURIComponent(phone)}&To=${encodeURIComponent(ours)}&DateSent%3E=${new Date(recentStart).toISOString().slice(0, 10)}`)
       const sentFirstAt = mark.get(`pc:sent:${o.id}`)
-      const step = partyContactStage({ hoursLeft, sentFirst: sentFirstAt !== undefined, sentSecond: mark.has(`pc:sent24:${o.id}`), reached })
+      const stageOf = (reached: boolean) => partyContactStage({ hoursLeft, sentFirst: sentFirstAt !== undefined, sentSecond: mark.has(`pc:sent24:${o.id}`), reached })
+      // The calls are read only when something would go out or be flagged on this run.
+      let reached = inbound.some((m) => when(m) >= recentStart)
+      if (!reached && stageOf(false) !== "wait" && stageOf(false) !== "past") reached = await talkedSince(phone, recentStart)
+      const step = stageOf(reached)
       if (reached) {
         await setMark(`pc:ok:${o.id}`)
         partyContact.push({ ...base, stage: "reached" })
@@ -852,7 +860,15 @@ async function runWatch(supabase: AnySupabase, dryRun: boolean, cronCaller: bool
           : step === "urgent_24h" && !mark.has(`pc:sent24:${o.id}`)
             ? partyContactSecondText({ signer: signerOf(o), customerName: o.customer_name, eventStart: o.event_start, address: o.event_address, now })
             : null
-      if (text) {
+      // Someone is talking with them right now (lib/live-conversation.ts, 2026-12-14): the canned
+      // "Your party is ... Please reply YES" waits for a later run instead of landing in the middle.
+      // Nothing is marked, so the next run tries again; the flags below still go to the desk. It
+      // waits at most one live window past the hour it fell due (72 h / 24 h out), then goes anyway.
+      const dueH = step === "first_text" ? PARTY_CONTACT_FIRST_TEXT_H : PARTY_CONTACT_URGENT_H
+      const live = text && hoursLeft > dueH - LIVE_CONVERSATION_MS / 3600_000 ? await liveConversation(phone, now) : null
+      if (text && live?.live) {
+        partyContact.push({ ...base, stage: step, sms: "postponed_live", reason: live.reason })
+      } else if (text) {
         const sms = dryRun ? ({ ok: true, sid: "dry", status: "dry" } as const) : await sendSms(phone, text)
         if (sms.ok) {
           await setMark(step === "first_text" ? `pc:sent:${o.id}` : `pc:sent24:${o.id}`)
@@ -862,7 +878,7 @@ async function runWatch(supabase: AnySupabase, dryRun: boolean, cronCaller: bool
       }
       // The flag itself (pcf:*) is written by every caller, cron included, so
       // the inbox / desk can show it; pc:48 / pc:24 are the reported-once keys.
-      if (step === "first_text") lintSteps.push({ orderId: o.id, base, flag: null })
+      if (step === "first_text" && !live?.live) lintSteps.push({ orderId: o.id, base, flag: null })
       if (step === "flag_48h") {
         await setMark(`pcf:48:${o.id}`)
         const flag: Candidate = { key: `pc:48:${o.id}`, item: { ...base, stage: "flag_48h", minutesWaiting, summary: "72 小时前的确认短信没回，再发一条或打个电话" }, urgent: false }

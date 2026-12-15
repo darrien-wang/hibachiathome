@@ -327,6 +327,13 @@ export function templateAMessage(p: LandingContactPayload): { sms: string; email
 export const PARTY_CONTACT_FIRST_TEXT_H = 72
 export const PARTY_CONTACT_FLAG_H = 48
 export const PARTY_CONTACT_URGENT_H = 24
+/**
+ * How far back a text from the customer, or a call that connected, counts as having heard from them
+ * (owner 2026-12-14). It was "since the 72-hour window opened": Andrew phoned to confirm and texted
+ * twice four days out, and still got "Please reply YES if everything's still set" (2026-12-11).
+ * Five days before the party is two days before that window.
+ */
+export const PARTY_CONTACT_RECENT_H = 120
 /** A brand-new order just got the lock confirmation; do not text it again within this long. */
 export const PARTY_CONTACT_MIN_ORDER_AGE_MS = 2 * 3600_000
 
