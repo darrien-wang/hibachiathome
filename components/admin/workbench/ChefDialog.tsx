@@ -651,7 +651,7 @@ export function ChefDialog({
             {(d.helping ?? []).length ? (
               (() => {
                 // 跟台（当帮手）：不分周，全部列出来——学徒出师数的是总台数。办过的从早到晚编号：
-                // 前 2 台是"看"，接着 5 台是"半独立"。
+                // 前 APPRENTICE_WATCH 台是"看"，接着 APPRENTICE_ASSIST 台是"半独立"。
                 const all = d.helping ?? []
                 const done = all.filter((h) => h.done).slice().reverse()
                 const nth = new Map(done.map((h, i) => [h.orderId, i + 1]))

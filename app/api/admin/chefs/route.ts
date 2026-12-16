@@ -256,7 +256,7 @@ type HelpRow = { orderId: string; orderNo: string | null; date: string; time: st
 /**
  * 每位员工当帮手跟过 / 要跟的场（assistant_chef 的派单）。取消的单不算。
  * done = 派对日期已经过了今天，或者是今天而且开席满一小时（和师傅那边"办了"同一个口径）。
- * 学徒出师看的就是 done 的台数（看 2 台 + 半独立 5 台，手册 2026-10-07）。
+ * 学徒出师看的就是 done 的台数（看 4 台 + 半独立 10 台，手册 2026-12-15）。
  */
 async function loadHelping(supabase: NonNullable<ReturnType<typeof createServerSupabaseClient>>, staffNames: Map<string, string>, onlyStaffId?: string): Promise<Map<string, HelpRow[]>> {
   let q = supabase.from("order_staff_assignments").select("order_id, staff_member_id").eq("assignment_role", HELPER_ROLE).in("assignment_status", ACTIVE_ASSIGNMENT).limit(2000)

@@ -73,9 +73,9 @@ export type LogisticsLedger = { perHeadCents: number; startDate: string; open: L
 
 /** 当帮手跟的一台。done = 派对办了。 */
 export type HelpRow = { orderId: string; orderNo: string | null; date: string; time: string; customer: string | null; guests: number; leads: string[]; done: boolean }
-/** 学徒出师前：先看 2 台，再半独立做 5 台（厨师手册 2026-10-07）。 */
-export const APPRENTICE_WATCH = 2
-export const APPRENTICE_ASSIST = 5
+/** 学徒出师前：先看 4 台，再半独立做 10 台（厨师手册 2026-12-15 翻倍）。 */
+export const APPRENTICE_WATCH = 4
+export const APPRENTICE_ASSIST = 10
 
 export type ChefSummary = {
   id: string
