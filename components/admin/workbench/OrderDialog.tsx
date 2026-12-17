@@ -52,6 +52,7 @@ import { cancelDoneLines, cancelPlanLines } from "@/lib/order-cancel-lines"
 import type { CancelOutcome } from "@/lib/order-cancel"
 import { orderPaidHeads } from "@/lib/dispatch-plan-order"
 import { headsText } from "@/lib/party-heads"
+import { shareSplitText } from "@/lib/guest-share"
 import { outsourcedMark, partnerInvoiceUrl } from "@/lib/outsourced"
 
 // 尾款口径（决策日志 D-1006-05/06，2026-10-06）：10-06 起建的单一个标价两张账——现金 =
@@ -403,7 +404,9 @@ export function OrderDialog({
   const outMark = outsourcedMark(o.dispatch_plan)
   const partnerLink = partnerInvoiceUrl(outMark?.invoice_token)
   const chefLabel = outMark && !assignments.length ? "外包（合作公司做）" : assignments.length ? assignments.map((a) => a.name).join(" + ") : "未派"
-  const chefNote = assignments.length > 1 ? `${assignments.length} 位师傅 · 人头平分 ${headsText(Math.round((guests / assignments.length) * 10) / 10)} 人/位` : ""
+  // 派工上记了和平分不一样的人头（老板 2026-12-15 Steven / Sisi 26 / 15，lib/guest-share.ts）：写怎么拆的，不写"平分"。
+  const splitText = shareSplitText(assignments.map((a) => ({ id: a.assignmentId, guestShare: a.share, name: a.name })), (o.guest_adult_count ?? 0) + (o.guest_child_count ?? 0))
+  const chefNote = assignments.length > 1 ? (splitText ? `${assignments.length} 位师傅 · 人头 ${splitText}` : `${assignments.length} 位师傅 · 人头平分 ${headsText(Math.round((guests / assignments.length) * 10) / 10)} 人/位`) : ""
   const teamDirty = team !== null && (team.length !== assignments.length || team.some((id) => !assignments.find((a) => a.staffId === id)))
   const removedFromTeam = team === null ? [] : assignments.filter((a) => !team.includes(a.staffId)).map((a) => a.name)
   const addedToTeam = team === null ? [] : team.filter((id) => !assignments.some((a) => a.staffId === id)).map((id) => chefs.find((c) => c.id === id)?.name ?? "新派的师傅")

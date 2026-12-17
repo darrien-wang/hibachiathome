@@ -9,6 +9,7 @@ import { logisticsLedgerRows, sumCents, sumHeads, type LogisticsOrder } from "@/
 import { registerFinalPayment } from "@/lib/final-payment"
 import { assetLabel } from "@/lib/staff-assets"
 import { cardShareFor, orderSharers } from "@/lib/card-tip-split"
+import { shareFractions, shareSplitText, shareUnits } from "@/lib/guest-share"
 import { chefDriveMiles, type DriveMiles } from "@/lib/chef-drive-miles"
 import { CARD_PROCESSING_RATE, cardProcessingFeeInside, DEFAULT_SALES_TAX_RATE, normalizePricingTerms, pricingTermsFor, salesTaxOn, type PricingTerms } from "@/config/pricing-rules"
 import { formatTaxRate } from "@/lib/sales-tax-rate"
@@ -372,8 +373,15 @@ function shiftOf(a: Assignment, o: OrderLite, team: Assignment[], staffById: Map
   // 一口价（结算页定的，老板 2026-11-13「给易非 200 作为 helper 的工资」）：这场就给这个数，
   // 人头、桌椅、路费、加工费都不算；这个人也不参与平分，别的师傅照没有他时那样分。
   const fixed = a.pay_fixed_cents ?? null
-  const n = Math.max(1, team.filter((t) => t.pay_fixed_cents == null).length)
+  const sharing = team.filter((t) => t.pay_fixed_cents == null)
+  const n = Math.max(1, sharing.length)
   const share = fixed != null ? 0 : (a.guest_share ?? Math.round(guests / n))
+  // 派工上记了和平分不一样的人头（老板 2026-12-15 Steven / Sisi 26 / 15，lib/guest-share.ts）：
+  // 人头、桌椅、加工费按这个比例拆，不再平分。frac = 这一位占几成；null = 平分（照旧 ÷ n）。
+  const fracs = fixed != null ? null : shareFractions(sharing.map((t) => ({ id: t.id, guestShare: t.guest_share })), guests)
+  const mineAt = sharing.findIndex((t) => t.id === a.id)
+  const frac = fracs && mineAt >= 0 ? fracs[mineAt] : null
+  const part = (x: number) => (frac != null ? x * frac : x / n)
   // 明细三件套。多位师傅同场：人头和桌椅按份平分，路费每人全额（各开各的车）。
   const comp = partyComp(o)
   // 特殊规则（发票按大人备料、工钱按小孩算）只改计钱的人头，不改发票。
@@ -383,12 +391,12 @@ function shiftOf(a: Assignment, o: OrderLite, team: Assignment[], staffById: Map
   // 订单上一件桌椅都没有、老板扳成"带了"：按全场人头算套餐。
   const tableHeads = hasTables ? (onOrder ? comp.tableHeads : guests) : 0
   const setupPieces = hasTables ? comp.pieces : { chairs: 0, tables: 0 }
-  const heads = payableHeads(counts) / n
+  const heads = part(payableHeads(counts))
   const pay = a.pay_cents ?? (fixed != null ? fixed : s ? chefPayCentsFrac(rateOf(s), heads) : 0)
-  const tables = a.tables_cents ?? (fixed != null ? 0 : Math.round(tableChairCents(tableHeads, setupPieces) / n))
+  const tables = a.tables_cents ?? (fixed != null ? 0 : Math.round(part(tableChairCents(tableHeads, setupPieces))))
   // 食材加工费：后勤备的料，每个成人 $1；2026-12-05 起的派对收费小孩再扣 $0.50（按派对日期，
   // 老板 12-05「以后」），免费小孩不扣；按发票上的人数，不受特殊人头规则影响，同场平分。
-  const prepFee = a.prep_fee_cents ?? (fixed != null ? 0 : o.logi_prepped ? Math.round(prepFeeCentsOf(comp.counts, eventYmd(o.event_start)) / n) : 0)
+  const prepFee = a.prep_fee_cents ?? (fixed != null ? 0 : o.logi_prepped ? Math.round(part(prepFeeCentsOf(comp.counts, eventYmd(o.event_start)))) : 0)
   // 发票里程和按地址实量，取大的（老板 2026-10-23）：发票量少了师傅就吃亏——
   // John 10/23 Desert Hot Springs 发票 94 mi、实际约 101 mi。以前只在发票没量或
   // 不到 50 mi 时才实量（2026-10-04，Niko/Nasim West Hills 53.7 mi）。客户那头免不免
@@ -412,7 +420,11 @@ function shiftOf(a: Assignment, o: OrderLite, team: Assignment[], staffById: Map
     // 折算人数（大人 1、收费小孩 0.5、免费 0，老板 2026-11-14）：页面上显示"N 人"用这个；
     // guests 仍是真实人数（桌椅按它算），share 是存档用的整数。
     heads: payableHeads(comp.counts),
-    shareHeads: Math.round((payableHeads(comp.counts) / n) * 10) / 10,
+    shareHeads: Math.round(part(payableHeads(comp.counts)) * 10) / 10,
+    // 按人头比拆的场（见上面 frac）：这一位占几成（份额饼图用），和 "Steven 26 / Sisi 15"（页面上替掉"平分"）。
+    ...(frac != null
+      ? { shareFrac: frac, split: shareSplitText(sharing.map((t) => ({ id: t.id, guestShare: t.guest_share, name: staffById.get(t.staff_member_id) ? nameOf(staffById.get(t.staff_member_id)!) : "?" })), guests) }
+      : {}),
     team: team.map((t) => ({ id: t.staff_member_id, name: staffById.get(t.staff_member_id) ? nameOf(staffById.get(t.staff_member_id)!) : "?", ...(t.pay_fixed_cents != null ? { fixed: true } : {}) })),
     payCents: pay,
     payFixedCents: fixed,
@@ -879,9 +891,12 @@ export async function POST(request: NextRequest) {
           const { error } = await supabase.from("order_staff_assignments").insert(toAdd.map((sid) => ({ order_id: body.order_id, staff_member_id: sid, assignment_role: "lead_chef", assignment_status: "confirmed", assignment_source: "admin_manual", requested_by_customer: false, notes: str(body.note, 300) || null })))
           if (error) throw error
         }
-        // Even split again for everyone still on the party.
-        const { error: e2 } = await supabase.from("order_staff_assignments").update({ guest_share: null, updated_at: now }).eq("order_id", body.order_id).in("assignment_status", ACTIVE_ASSIGNMENT).neq("assignment_role", HELPER_ROLE)
-        if (e2) throw e2
+        // Even split again for everyone still on the party - only when the team changed. Saving the same
+        // team again keeps a split the owner set by head (Steven / Sisi 26 / 15, 2026-12-15).
+        if (toAdd.length || toCancel.length) {
+          const { error: e2 } = await supabase.from("order_staff_assignments").update({ guest_share: null, updated_at: now }).eq("order_id", body.order_id).in("assignment_status", ACTIVE_ASSIGNMENT).neq("assignment_role", HELPER_ROLE)
+          if (e2) throw e2
+        }
         const { data: names } = want.length ? await supabase.from("staff_members").select("display_name, full_name").in("id", want) : { data: [] }
         await supabase.from("order_events").insert({ order_id: body.order_id, actor: `workbench:${actor.alias}`, action: "chef_assigned", metadata: { staff_member_ids: want, names: (names ?? []).map((n) => n.display_name ?? n.full_name), cancelled: toCancel.length } })
         // 被换下的师傅以前没人通知（45 天 6 场，11-09 Blu 收单 13 分钟后被换掉）：收到过备料单的
@@ -1073,7 +1088,7 @@ export async function POST(request: NextRequest) {
         if (!isUuid(body.assignment_id)) return NextResponse.json({ error: "assignment_id required" }, { status: 400 })
         const { data: asn } = await supabase.from("order_staff_assignments").select("order_id").eq("id", body.assignment_id).maybeSingle()
         if (!asn) return NextResponse.json({ error: "assignment not found" }, { status: 404 })
-        const { data: ord } = await supabase.from("orders").select("balance_due_cents, quoted_total_cents, created_at, invoice_data, chosen_gratuity_cents").eq("id", asn.order_id).maybeSingle()
+        const { data: ord } = await supabase.from("orders").select("balance_due_cents, quoted_total_cents, created_at, invoice_data, chosen_gratuity_cents, guest_adult_count, guest_child_count").eq("id", asn.order_id).maybeSingle()
         const { data: pays } = await supabase
           .from("payments")
           .select("id, type, provider, status, amount_cents, external_payment_id, paid_at")
@@ -1129,13 +1144,17 @@ export async function POST(request: NextRequest) {
         const tipTotalCents = Math.max(0, netCents - balanceRefCents)
         const { data: mates } = await supabase
           .from("order_staff_assignments")
-          .select("id, staff_member_id, created_at, pay_fixed_cents")
+          .select("id, staff_member_id, created_at, pay_fixed_cents, guest_share")
           .eq("order_id", asn.order_id)
           .in("assignment_status", ACTIVE_ASSIGNMENT)
           .neq("assignment_role", HELPER_ROLE)
-        const mateRows = (mates ?? []) as Array<{ id: string; staff_member_id: string; created_at: string | null; pay_fixed_cents: number | null }>
-        const sharerRows = orderSharers(mateRows.filter((m) => m.pay_fixed_cents == null).map((m) => ({ id: String(m.id), createdAt: m.created_at })))
-        const split = cardShareFor(sharerRows, String(body.assignment_id))
+        const mateRows = (mates ?? []) as Array<{ id: string; staff_member_id: string; created_at: string | null; pay_fixed_cents: number | null; guest_share: number | null }>
+        const sharing = mateRows.filter((m) => m.pay_fixed_cents == null)
+        const sharerRows = orderSharers(sharing.map((m) => ({ id: String(m.id), createdAt: m.created_at })))
+        // 派工上记了和平分不一样的人头：小费（连同实刷、税、手续费的份）按这个人头比拆
+        // （老板 2026-12-15「小费之后分也按照这个人头比来分」，lib/guest-share.ts）。
+        const units = shareUnits(sharing.map((m) => ({ id: String(m.id), guestShare: m.guest_share })), (ord?.guest_adult_count ?? 0) + (ord?.guest_child_count ?? 0))
+        const split = cardShareFor(sharerRows, String(body.assignment_id), units ? new Map(sharing.map((m, i) => [String(m.id), units[i]])) : null)
         let tipShareNames: string[] = []
         if (split.n > 1) {
           const staffIds = sharerRows.map((s) => mateRows.find((m) => String(m.id) === s.id)?.staff_member_id).filter(Boolean) as string[]
@@ -1173,6 +1192,8 @@ export async function POST(request: NextRequest) {
           // 几位平分、是谁（派工先后）；tipSharer = false：点的这位是帮手或一口价，不参与分。
           tipShareN: split.n,
           tipShareNames,
+          // 按人头比拆时每位的人头（和 tipShareNames 同一个次序）；平分时 null。
+          tipShareUnits: split.units,
           tipSharer: split.index >= 0,
           // 这一位记账用的那份实刷 / 税 / 手续费（一位主厨时就是整笔；不参与分的照整笔记，小费是 0）。
           grossShareCents: split.index >= 0 ? split.share(grossCents) : grossCents,

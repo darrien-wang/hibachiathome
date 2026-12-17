@@ -8,7 +8,7 @@ import { addDays, dowZh, md, ptToday } from "./helpers"
 import { headsText } from "@/lib/party-heads"
 import { hoursToParty } from "@/lib/dispatch-plan-order"
 import { ROTATION, TARGET_CHEFS, TARGET_MAX, TARGET_MIN } from "@/lib/chef-share"
-import { boardRows, checkGroupMove, offHolders, shortOf, teamsAfterGroup, unassignedGroups, weekHeads, type BoardChef, type BoardDay, type BoardStop, type GroupMove, type MoveCheck } from "@/lib/share-move"
+import { boardRows, checkGroupMove, headsAfter, headsOf, offHolders, shortOf, teamsAfterGroup, unassignedGroups, weekHeads, type BoardChef, type BoardDay, type BoardStop, type GroupMove, type MoveCheck } from "@/lib/share-move"
 
 // 份额页 · 拖单调人数（老板 2026-11-14「能够简单的分配每周的总人数，自主的给某些师傅加单和减单」）。
 //
@@ -218,7 +218,7 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
   }
 
   const card = (s: BoardStop, chef: string | null, date: string) => {
-    const share = chef === null ? s.guests : s.guests / Math.max(1, s.chefIds.length)
+    const share = chef === null ? s.guests : headsOf(s, chef)
     const d0 = days[date]
     const short = d0 ? shortOf(d0, s) : Math.max(1, s.plan.chefs) - s.chefIds.length
     const replaces = chef === null && d0 ? offHolders(d0, s) : []
@@ -292,7 +292,7 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
     const d = days[date]
     const list = ids.map((id) => d?.stops.find((s) => s.id === id)).filter((s): s is BoardStop => !!s)
     const picked = !!drag && drag.group && drag.from === chef && drag.date === date && drag.orderIds.join() === ids.join()
-    const heads = list.reduce((n, s) => n + (chef === null ? s.guests : s.guests / Math.max(1, s.chefIds.length)), 0)
+    const heads = list.reduce((n, s) => n + (chef === null ? s.guests : headsOf(s, chef)), 0)
     return (
       <div key={key} style={{ border: picked ? "2px solid var(--color-accent)" : "1px dashed var(--color-neutral-400, #999)", padding: picked ? 2 : 3, marginBottom: 4, background: picked ? "var(--color-accent-100)" : undefined }}>
         <div
@@ -370,8 +370,8 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
     for (const t of teams) {
       const s = d.stops.find((x) => x.id === t.orderId)
       if (!s) continue
-      const was = s.chefIds.includes(id) ? s.guests / Math.max(1, s.chefIds.length) : 0
-      const will = t.team.includes(id) ? s.guests / Math.max(1, t.team.length) : 0
+      const was = s.chefIds.includes(id) ? headsOf(s, id) : 0
+      const will = headsAfter(s, t.team, id)
       after += will - was
     }
     return `${nameOf(id)} 这周 ${headsText(Math.round(now * 10) / 10)} → ${headsText(Math.round(after * 10) / 10)} 人`

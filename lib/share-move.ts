@@ -26,6 +26,11 @@ export type BoardStop = {
   helperIds?: string[]
   /** 排班上悄悄改过、还欠的通知（day-map 接口现算）。 */
   pending?: { add: string[]; remove: string[] }
+  /**
+   * 派工上记了和平分不一样的人头（老板 2026-12-15 Steven / Sisi 26 / 15，lib/guest-share.ts）：
+   * 师傅 id → 占几成（0–1）。平分的单没有这一项。
+   */
+  shares?: Record<string, number>
 }
 
 export type BoardParams = { busyMin: number; busyMax: number; arriveEarly: number; lateOk: number; lateLimit: number }
@@ -281,15 +286,30 @@ export function teamsAfterGroup(day: BoardDay, m: GroupMove, clashes: string[], 
   return out
 }
 
-/** 每位师傅这周的折算人数（多位师傅同场平分），和份额饼图同一个口径。 */
+/**
+ * 这位师傅在这一场分到的折算人数：平分是 ÷ 派上的人数；派工上记了不一样的人头
+ * （stop.shares，老板 2026-12-15 Steven / Sisi 26 / 15）按人头比。
+ */
+export function headsOf(s: BoardStop, chefId: string): number {
+  const f = s.shares?.[chefId]
+  return f != null ? s.guests * f : s.guests / Math.max(1, s.chefIds.length)
+}
+
+/** 拖完以后这场的人数怎么分：名单没变就照现在（含按人头比），变了就回到平分（派工接口会把人头清掉重分）。 */
+export function headsAfter(s: BoardStop, team: string[], chefId: string): number {
+  if (!team.includes(chefId)) return 0
+  const same = team.length === s.chefIds.length && team.every((id) => s.chefIds.includes(id))
+  return same ? headsOf(s, chefId) : s.guests / Math.max(1, team.length)
+}
+
+/** 每位师傅这周的折算人数（多位师傅同场平分，记了人头的按人头比），和份额饼图同一个口径。 */
 export function weekHeads(days: BoardDay[]): Map<string, { heads: number; parties: number }> {
   const out = new Map<string, { heads: number; parties: number }>()
   for (const d of days) {
     for (const s of d.stops) {
-      const n = Math.max(1, s.chefIds.length)
       for (const id of s.chefIds) {
         const cur = out.get(id) ?? { heads: 0, parties: 0 }
-        cur.heads += s.guests / n
+        cur.heads += headsOf(s, id)
         cur.parties += 1
         out.set(id, cur)
       }

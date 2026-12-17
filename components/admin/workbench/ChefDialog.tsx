@@ -358,7 +358,7 @@ export function ChefDialog({
   const cardFlow = async (s: ShiftRow) => {
     setBusy(`m:${s.assignmentId}`)
     setMsg(null)
-    let look: { found?: boolean; grossCents?: number; feeCents?: number; taxCents?: number; terms?: string; taxRateLabel?: string | null; taxRateSource?: string; chosenTipCents?: number | null; duplicateCashCents?: number; netCents?: number; balanceRefCents?: number; tipCents?: number; tipTotalCents?: number; tipShareN?: number; tipShareNames?: string[]; tipSharer?: boolean; grossShareCents?: number; taxShareCents?: number; feeShareCents?: number; paymentId?: string; paymentCount?: number; reason?: string } | null = null
+    let look: { found?: boolean; grossCents?: number; feeCents?: number; taxCents?: number; terms?: string; taxRateLabel?: string | null; taxRateSource?: string; chosenTipCents?: number | null; duplicateCashCents?: number; netCents?: number; balanceRefCents?: number; tipCents?: number; tipTotalCents?: number; tipShareN?: number; tipShareNames?: string[]; tipShareUnits?: number[] | null; tipSharer?: boolean; grossShareCents?: number; taxShareCents?: number; feeShareCents?: number; paymentId?: string; paymentCount?: number; reason?: string } | null = null
     try {
       look = await adminJson(adminKey, "/api/admin/chefs", { body: { action: "card_lookup", assignment_id: s.assignmentId } })
     } catch (e) {
@@ -370,13 +370,19 @@ export function ChefDialog({
     // 一单分几笔刷，实刷是这几笔加起来（Ethlyn RH-20261023-1733 11-28：$2,600 + $265）。
     const parts = (look?.paymentCount ?? 1) > 1 ? `（${look?.paymentCount} 笔刷卡加起来）` : ""
     // 同一场几位主厨：卡上小费平分，下面默认填的是这一位的那份（老板 2026-12-06，Kande 12/5）。
+    // 派工上记了不一样的人头就按人头比分（老板 2026-12-15 Steven / Sisi 26 / 15）。
     const shareN = look?.found ? (look.tipShareN ?? 1) : 1
     const shareNames = (look?.tipShareNames ?? []).join("、")
+    const units = look?.found && shareN > 1 && look.tipShareUnits?.length === shareN ? look.tipShareUnits : null
+    const byHead = units ? units.map((u, i) => `${look?.tipShareNames?.[i] ?? "?"} ${u}`).join(" / ") : ""
+    const howSplit = units ? `按人头 ${byHead} 分` : `${shareN} 位平分`
     const splitLine =
       look?.found && shareN > 1
         ? look.tipSharer === false
-          ? `这位是一口价，不参与平分：卡上小费 ${money(look.tipTotalCents ?? 0)} 归 ${shareNames} 平分`
-          : `${shareN} 位师傅平分${shareNames ? `（${shareNames}）` : ""}：小费共 ${money(look.tipTotalCents ?? 0)}，这位 ${money(look.tipCents ?? 0)}`
+          ? `这位是一口价，不参与分：卡上小费 ${money(look.tipTotalCents ?? 0)} 归 ${shareNames} ${units ? `按人头（${byHead}）分` : "平分"}`
+          : units
+            ? `${shareN} 位师傅按人头分（${byHead}）：小费共 ${money(look.tipTotalCents ?? 0)}，这位 ${money(look.tipCents ?? 0)}`
+            : `${shareN} 位师傅平分${shareNames ? `（${shareNames}）` : ""}：小费共 ${money(look.tipTotalCents ?? 0)}，这位 ${money(look.tipCents ?? 0)}`
         : null
     const lines = look?.found
       ? [
@@ -392,7 +398,7 @@ export function ChefDialog({
       : look?.reason ?? "这单查不到 Stripe 付款，金额自己填。"
     const raw = await askPrompt({
       title: METHOD_LABELS.card,
-      message: `${s.customer ?? ""} ${md(s.date)}\n${lines}\n\n${shareN > 1 ? `给这位师傅的小费（净额 − 应收尾款，${shareN} 位平分）：` : "给师傅的小费（净额 − 应收尾款）："}`,
+      message: `${s.customer ?? ""} ${md(s.date)}\n${lines}\n\n${shareN > 1 ? `给这位师傅的小费（净额 − 应收尾款，${howSplit}）：` : "给师傅的小费（净额 − 应收尾款）："}`,
       defaultValue: ((look?.tipCents ?? 0) / 100).toFixed(2),
       placeholder: "0.00",
       inputMode: "decimal",
@@ -640,7 +646,7 @@ export function ChefDialog({
                     <div className="clamp1" style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>
                       {s.address ?? ""}
                     </div>
-                    {s.team.length > 1 ? <div style={{ fontSize: 11, color: "var(--color-accent-700)" }}>与 {s.team.filter((t) => t.id !== chefId).map((t) => t.name).join("、")} 同场 · 人头平分</div> : null}
+                    {s.team.length > 1 ? <div style={{ fontSize: 11, color: "var(--color-accent-700)" }}>与 {s.team.filter((t) => t.id !== chefId).map((t) => t.name).join("、")} 同场 · {s.split ? `人头 ${s.split}` : "人头平分"}</div> : null}
                   </div>
                   <span style={{ whiteSpace: "nowrap", color: "var(--color-neutral-700)" }}>{s.team.length > 1 ? `${headsText(s.shareHeads ?? s.share)} / ${headsText(s.heads ?? s.guests)} 人` : `${headsText(s.heads ?? s.guests)} 人`}</span>
                   <Tag cls={s.date < today ? "tag-neutral" : "tag-ink"}>{s.date < today ? "已办" : "已派"}</Tag>
@@ -1061,7 +1067,7 @@ export function ChefDialog({
                         {s.customer ?? "客户"}
                       </button>
                       <div style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>
-                        {md(s.date)} {dowZh(s.date)} · {s.payFixedCents != null ? `${headsText(s.heads ?? s.guests)} 人 · 一口价` : s.team.filter((t) => !t.fixed).length > 1 ? `${headsText(s.shareHeads ?? s.share)} / ${headsText(s.heads ?? s.guests)} 人 · 与 ${s.team.filter((t) => t.id !== chefId && !t.fixed).map((t) => t.name).join("、")} 平分` : `${headsText(s.shareHeads ?? s.share)} 人`}
+                        {md(s.date)} {dowZh(s.date)} · {s.payFixedCents != null ? `${headsText(s.heads ?? s.guests)} 人 · 一口价` : s.team.filter((t) => !t.fixed).length > 1 ? `${headsText(s.shareHeads ?? s.share)} / ${headsText(s.heads ?? s.guests)} 人 · 与 ${s.team.filter((t) => t.id !== chefId && !t.fixed).map((t) => t.name).join("、")} ${s.split ? `按人头分（${s.split}）` : "平分"}` : `${headsText(s.shareHeads ?? s.share)} 人`}
                         {s.method ? (
                           <button type="button" className="btn btn-ghost btn-sm" style={{ padding: "0 4px", fontSize: 11 }} disabled={!owner || !!busy || !!s.settledAt} onClick={() => void clearMethod(s)} title="点一下改回待确认">
                             · {METHOD_SHORT[s.method]}

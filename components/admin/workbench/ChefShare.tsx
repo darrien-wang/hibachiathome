@@ -95,7 +95,7 @@ function PartyRow({ p, showChef, onOpen }: { p: ShareParty; showChef: boolean; o
       </div>
       <div style={{ textAlign: "right", whiteSpace: "nowrap" }}>
         <div style={{ fontWeight: 600 }}>{heads(p.heads)} 人</div>
-        {p.chefCount > 1 ? <div style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>全场 {heads(p.wholeHeads)} 人 · {p.chefCount} 位平分</div> : null}
+        {p.chefCount > 1 ? <div style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>全场 {heads(p.wholeHeads)} 人 · {p.split ? `按人头 ${p.split}` : `${p.chefCount} 位平分`}</div> : null}
       </div>
     </div>
   )

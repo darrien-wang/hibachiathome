@@ -14,6 +14,9 @@ export type ShiftRow = {
   /** 折算人数（小孩 0.5）和这位师傅分到的折算人数——页面显示用。 */
   heads?: number
   shareHeads?: number
+  /** 派工上记了和平分不一样的人头（老板 2026-12-15 Steven / Sisi 26 / 15）：这一位占几成、"Steven 26 / Sisi 15"。平分时没有。 */
+  shareFrac?: number
+  split?: string | null
   team: Array<{ id: string; name: string; fixed?: boolean }>
   payCents: number
   /** 结算页定的这场一口价（2026-11-13）；null = 按人头算。 */

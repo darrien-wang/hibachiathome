@@ -1,5 +1,6 @@
 // 师傅份额：每位师傅占这一周总人数的比例，点一块看是哪些单（老板 2026-10-30）。
 // 人数口径和工钱一样：大人 1、收费小孩 0.5、免费小孩 0，多位师傅同场平分。帮手不算。
+// 派工上记了和平分不一样的人头（老板 2026-12-15 Steven / Sisi 26 / 15，lib/guest-share.ts）：按人头比拆。
 // 外包的单（合作公司做，lib/outsourced.ts）不是我们派的，不进"未派"，也不进这周的总人数。
 
 import { isOutsourced } from "@/lib/outsourced"
@@ -26,6 +27,8 @@ export type ShareParty = {
   wholeHeads: number
   chefCount: number
   chefName: string | null
+  /** 按人头比拆的场："Steven 26 / Sisi 15"；平分时没有。 */
+  split?: string | null
 }
 
 export type ShareSlice = {
@@ -51,6 +54,9 @@ type ShareShift = {
   counts: { adults: number; kids: number }
   team: Array<{ id: string }>
   orderStatus: string | null
+  /** 按人头比拆时这一位占几成（chefs route shiftOf）；平分时没有。 */
+  shareFrac?: number | null
+  split?: string | null
 }
 type ShareChef = { id: string; name: string; role?: string | null; shifts: ShareShift[] }
 type ShareOrder = {
@@ -94,10 +100,10 @@ export function weekShare(chefs: ShareChef[], orders: ShareOrder[], week: string
       if (s.orderStatus === "cancelled" || !inWeek(s.date, week, weekEnd)) continue
       const chefCount = Math.max(1, s.team.length)
       const wholeHeads = s.counts.adults + KID_HEAD * s.counts.kids
-      const heads = wholeHeads / chefCount
+      const heads = s.shareFrac != null ? wholeHeads * s.shareFrac : wholeHeads / chefCount
       const slice = sliceOf(c.id, c.name, !inRotation)
       slice.heads += heads
-      slice.parties.push({ orderId: s.orderId, date: s.date, eventStart: s.eventStart, customer: s.customer, address: s.address, heads, wholeHeads, chefCount, chefName: c.name })
+      slice.parties.push({ orderId: s.orderId, date: s.date, eventStart: s.eventStart, customer: s.customer, address: s.address, heads, wholeHeads, chefCount, chefName: c.name, ...(s.split ? { split: s.split } : {}) })
       seen.add(s.orderId)
     }
   }

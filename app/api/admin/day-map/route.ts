@@ -14,6 +14,7 @@ import { orderPaidHeads, planForOrder } from "@/lib/dispatch-plan-order"
 import { staleHolders, teamNeedingSheet, type SheetLink } from "@/lib/chef-notify"
 import { wallToInstant } from "@/lib/first-response"
 import { outsourcedMark, partnerInvoiceUrl, splitOutsourced } from "@/lib/outsourced"
+import { shareFractions } from "@/lib/guest-share"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -49,6 +50,8 @@ type OrderRow = {
   tables_pickup_later?: boolean | null
 }
 
+/** 派工一行：帮手是 assistant_chef；guest_share / pay_fixed_cents 用来算按人头比拆的场。 */
+type AsgRow = { order_id: string; staff_member_id: string; assignment_role: string | null; guest_share: number | null; pay_fixed_cents: number | null }
 type DriveSource = "google_traffic" | "google" | "osrm" | "none"
 
 const norm = (a: string) => a.trim().replace(/\s+/g, " ").toLowerCase()
@@ -282,8 +285,8 @@ export async function GET(request: NextRequest) {
   const ACTIVE = ["tentative", "confirmed", "completed"]
   const [{ data: asg }, { data: sheetLinks }, { data: staff }] = await Promise.all([
     rows.length
-      ? supabase.from("order_staff_assignments").select("order_id, staff_member_id, assignment_role").in("order_id", rows.map((r) => r.id)).in("assignment_status", ACTIVE)
-      : Promise.resolve({ data: [] as Array<{ order_id: string; staff_member_id: string; assignment_role: string | null }> }),
+      ? supabase.from("order_staff_assignments").select("order_id, staff_member_id, assignment_role, guest_share, pay_fixed_cents").in("order_id", rows.map((r) => r.id)).in("assignment_status", ACTIVE)
+      : Promise.resolve({ data: [] as AsgRow[] }),
     rows.length
       ? supabase.from("chef_sheet_links").select("order_id, staff_member_id, sent_via, first_opened_at, revoked_at, stale").in("order_id", rows.map((r) => r.id))
       : Promise.resolve({ data: [] as Array<SheetLink & { order_id: string }> }),
@@ -292,9 +295,25 @@ export async function GET(request: NextRequest) {
   const chefIdsOf = new Map<string, string[]>()
   // 帮手（学徒跟台，角色 assistant_chef）单独一份：不算这单的师傅，也不拿工钱。
   const helperIdsOf = new Map<string, string[]>()
-  for (const a of (asg ?? []) as Array<{ order_id: string; staff_member_id: string; assignment_role: string | null }>) {
+  for (const a of (asg ?? []) as AsgRow[]) {
     const m = a.assignment_role === "assistant_chef" ? helperIdsOf : chefIdsOf
     m.set(a.order_id, [...(m.get(a.order_id) ?? []), a.staff_member_id])
+  }
+  // 派工上记了和平分不一样的人头（老板 2026-12-15 Steven / Sisi 26 / 15，lib/guest-share.ts）：
+  // 份额页按人头比算这几位各占几成（师傅 id → 0–1）；平分的单没有这一项，页面照旧 ÷ 人数。一口价的人占 0。
+  const sharesOf = new Map<string, Record<string, number>>()
+  {
+    const byOrder = new Map<string, AsgRow[]>()
+    for (const a of (asg ?? []) as AsgRow[]) if (a.assignment_role !== "assistant_chef") byOrder.set(a.order_id, [...(byOrder.get(a.order_id) ?? []), a])
+    for (const r of rows) {
+      const list = byOrder.get(r.id) ?? []
+      const sharing = list.filter((a) => a.pay_fixed_cents == null)
+      const fr = shareFractions(sharing.map((a) => ({ id: a.staff_member_id, guestShare: a.guest_share })), (r.guest_adult_count ?? 0) + (r.guest_child_count ?? 0))
+      if (!fr) continue
+      const out: Record<string, number> = Object.fromEntries(list.map((a) => [a.staff_member_id, 0]))
+      sharing.forEach((a, i) => (out[a.staff_member_id] = fr[i]))
+      sharesOf.set(r.id, out)
+    }
   }
   const chefs = ((staff ?? []) as Array<{ id: string; display_name: string | null; full_name: string | null; status: string | null; is_bookable: boolean | null; role?: string | null }>).map((s) => ({
     id: s.id,
@@ -367,7 +386,7 @@ export async function GET(request: NextRequest) {
     date,
     dayPlan,
     partners: ((partnerRows ?? []) as Array<{ id: string; name: string; active: boolean }>).map((p) => ({ id: p.id, name: p.name, active: p.active })),
-    stops: stops.map((s) => ({ ...s, chefIds: chefIdsOf.get(s.id) ?? [], helperIds: helperIdsOf.get(s.id) ?? [], pending: pendingOf(s.id) })),
+    stops: stops.map((s) => ({ ...s, chefIds: chefIdsOf.get(s.id) ?? [], helperIds: helperIdsOf.get(s.id) ?? [], pending: pendingOf(s.id), ...(sharesOf.has(s.id) ? { shares: sharesOf.get(s.id) } : {}) })),
     // 外包的单：开场先后，带给合作方的 invoice 链接（lib/outsourced.ts）。还挂着的名单（外包后又派上的不会有，
     // 派单接口拦着）和欠的通知照样算。
     outsourced: outsourced.map((r) => {
