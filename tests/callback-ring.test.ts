@@ -46,6 +46,38 @@ test("callback · asking us to call still rings when they also offer to call", (
   assert.equal(wantsCall("Call this number when you get a chance"), true)
 })
 
+// 12-18: a booked customer's arrival note the night before the party rang the owner. It tells the
+// chef how to reach the host on the day; nobody needs to call now.
+test("callback · an arrival note for the chef does not ring", () => {
+  for (const t of [
+    "You can call me when you arrive",
+    "call me when u get here",
+    "Please call me when you're outside, the gate is locked",
+    "Can you call me when you arrive?",
+    "Have the chef call me when they get here",
+    "Just give me a call once you’re here",
+    "When you arrive, call me",
+    "When you get here please give us a ring",
+    "Call us on arrival",
+    "Call me when you're on your way",
+    "Llámame cuando llegues",
+    "Me puedes llamar cuando estés afuera",
+    "Cuando lleguen me llaman",
+  ]) assert.equal(wantsCall(t), false, t)
+})
+
+test("callback · a real ask still rings, with or without an arrival note", () => {
+  for (const t of [
+    "Call me when you get a chance",
+    "Please call me when you can",
+    "Can you call me when you have a minute?",
+    "Call me when you're free",
+    "Call me when you get this",
+    "Call me when you get here. Also, can you call me now about the menu?",
+    "Llámame cuando puedas",
+  ]) assert.equal(wantsCall(t), true, t)
+})
+
 test("callback · one ring per request; each press of 2 buys one more (owner 11-24: 一次就够了)", () => {
   assert.equal(MAX_RINGS, 1)
   const req = { touchpoint_type: "callback_request", occurred_at: "2026-11-24T22:21:05.514Z", raw_payload_json: { phone: "+19512831883", why: "Can I call this number?" } }

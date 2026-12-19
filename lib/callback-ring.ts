@@ -64,9 +64,30 @@ const REFUSES = /\b(don'?t|do not|no|never|can'?t|cannot|won'?t|not able to) (ca
 const SELF_CALLS = /\b(i|we)(['’]ll|['’]d| will| would| can| could| may| might| shall| should| gonna| am going to| are going to)? (call|phone|ring)\b|\b(can|could|may|shall|should) (i|we) (call|phone|ring)\b/i
 // Asking us to call in so many words still rings, even next to the above ("Can I call you, or can you call me?").
 const ASKS_US = /\bcall me\b|\bgive (me|us) a (call|ring|buzz)\b|\b(can|could|would|will) (you|u|ya|someone|somebody)( please)? (call|phone|ring)\b|\bplease call\b|\bll[aá]m[ae]me\b|\bme (puede|puedes|pueden|podr[ií]a|podr[ií]as) llamar\b|\bpueden? llamarme\b/i
+// "Call me when you arrive" tells the chef how to reach the host at the party; it is not a request
+// for a call now (2026-12-18: a booked customer's arrival note, the night before the party, rang
+// the owner). The note is taken out before the asks are read, so a real ask beside it still rings
+// ("Call me when you get here. Also, can you call me now?"). "When you get a chance / can / are
+// free" is not an arrival, so those still ring.
+const WHO = String.raw`(you|u|ya|you guys|y['’]?all|the chef|your chef|chef|he|she|they)`
+const BE = String.raw`(['’]re|['’]s| are| is| r)?`
+const THERE = String.raw`(arriv(e|es|ed|ing)|get(s|ting)? (here|there|close|near)|here|there|outside|out front|downstairs|close|nearby|almost (here|there)|pull(s|ing)? up|on (the|your|his|her|their) way|at the (door|gate|house|front))`
+const CALL = String.raw`((call|phone|ring)( me| us)?|give (me|us) a (call|ring|buzz))`
+const WHEN = String.raw`(when|once|as soon as|after|before)`
+const LLEGA = String.raw`(llegues|lleguen|llegue|llegar|est[eé]s? (aqu[ií]|afuera|cerca)|est[eé]n (aqu[ií]|afuera|cerca))`
+const ARRIVAL_NOTE = new RegExp(
+  [
+    String.raw`\b${CALL} ${WHEN} ${WHO}${BE} ${THERE}\b`,
+    String.raw`\b${CALL} (on|upon) (your |the chef['’]s |his |her |their )?arrival\b`,
+    String.raw`\b${WHEN} ${WHO}${BE} ${THERE}\b[\s,.!-]*(please |pls |just |can you |could you |u can |you can )?${CALL}\b`,
+    String.raw`\b(ll[aá]m[ae]me|ll[aá]manos|llamar(me|nos)?) (cuando|al) ${LLEGA}`,
+    String.raw`\bcuando ${LLEGA}[\s,.!-]*(ll[aá]m[ae]me|me (llam(a|as|an|en|es)|puedes? llamar|pueden llamar))`,
+  ].join("|"),
+  "gi",
+)
 
 export function wantsCall(body: string | null | undefined): boolean {
-  const s = (body ?? "").trim()
+  const s = (body ?? "").replace(ARRIVAL_NOTE, " ").trim()
   if (s.length === 0 || !ASKS.test(s) || REFUSES.test(s)) return false
   return !SELF_CALLS.test(s) || ASKS_US.test(s)
 }
