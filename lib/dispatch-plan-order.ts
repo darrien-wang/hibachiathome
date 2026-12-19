@@ -1,6 +1,7 @@
 import { payableHeads } from "@/lib/chef-pay"
 import { partyHeadCounts, type OrderForHeads } from "@/lib/party-heads"
 import { effectivePlan, lintStaffing, type DispatchPlan, type LintIssue } from "@/lib/dispatch-plan"
+import { apprenticesOf } from "@/lib/apprentices"
 
 // The dispatch plan read off an order row (marketing side). The rule, the
 // promise parser and the lint live in lib/dispatch-plan.ts (mirrored with the
@@ -37,13 +38,17 @@ export function hoursToParty(eventStart: string | null | undefined, now: Date = 
 
 export type OrderStaffingCounts = { cooks: number; helpers: number }
 
-/** The staffing lint for one order: plan vs who is assigned, blocking inside 72 h of the party. */
+/**
+ * The staffing lint for one order: plan vs who is assigned, blocking inside 72 h of the party.
+ * An apprentice placeholder on the order (lib/apprentices.ts) counts as a helper: no grill, so a plan of
+ * two chefs with one cook and an apprentice still asks for a second chef.
+ */
 export function lintOrderStaffing(o: OrderForPlan, counts: OrderStaffingCounts, now: Date = new Date()): LintIssue[] {
   return lintStaffing({
     plan: planForOrder(o),
     heads: orderPaidHeads(o),
     cooks: counts.cooks,
-    helpers: counts.helpers,
+    helpers: counts.helpers + apprenticesOf(o.dispatch_plan).length,
     hoursToParty: hoursToParty(o.event_start, now),
   })
 }

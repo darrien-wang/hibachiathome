@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { adminJson } from "./api"
-import { askConfirm, tell } from "./ask"
+import { askConfirm, askPrompt, tell } from "./ask"
 import { Dialog, DialogHead, Tag } from "./ui"
 import { addDays, dowZh, md, ptToday } from "./helpers"
 import { headsText } from "@/lib/party-heads"
 import { hoursToParty } from "@/lib/dispatch-plan-order"
 import { ROTATION, TARGET_CHEFS, TARGET_MAX, TARGET_MIN } from "@/lib/chef-share"
 import { boardRows, checkGroupMove, headsAfter, headsOf, offHolders, shortOf, teamsAfterGroup, unassignedGroups, weekHeads, type BoardChef, type BoardDay, type BoardStop, type GroupMove, type MoveCheck } from "@/lib/share-move"
+import { apprenticesInCell, MAX_APPRENTICES } from "@/lib/apprentices"
 
 // 份额页 · 拖单调人数（老板 2026-11-14「能够简单的分配每周的总人数，自主的给某些师傅加单和减单」）。
 //
@@ -209,6 +210,42 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
     }
   }
 
+  // 学徒占位（老板 2026-12-18，lib/apprentices.ts）：师傅自己带的人，只写名字和跟谁。不进人头、份额、
+  // 工钱和结算，不发短信，所以不进撤销记录也不进"通知改动"：拿掉就点 ×。
+  const saveApprentices = async (s: BoardStop, date: string, next: Array<{ name: string; with: string | null }>) => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await adminJson(adminKey, "/api/admin/chefs", { body: { action: "set_apprentices", order_id: s.id, apprentices: next } })
+    } catch (e) {
+      void tell({ title: "学徒没存上", message: e instanceof Error ? e.message : "出错了" })
+    } finally {
+      await loadDay(date).catch(() => undefined)
+      setBusy(false)
+    }
+  }
+  const addApprentice = async (s: BoardStop, chef: string | null, date: string) => {
+    const name = await askPrompt({
+      title: `加学徒 · ${md(date)} ${s.time} ${s.name.split(/\s+/)[0]}`,
+      message: `${chef ? `跟 ${nameOf(chef)}。` : ""}只是占位：不算人头、不拿工钱、不进结算，系统也不给学徒发短信，工钱师傅自己私下给。名字可以不填。`,
+      placeholder: "学徒",
+      okLabel: "加上",
+    })
+    if (name === null) return
+    const cur = (s.apprentices ?? []).map((a) => ({ name: a.name, with: a.with }))
+    await saveApprentices(s, date, [...cur, { name, with: chef }])
+  }
+  const removeApprentice = async (s: BoardStop, date: string, index: number) => {
+    const a = s.apprentices?.[index]
+    if (!a) return
+    if (!(await askConfirm({ title: "拿掉学徒", message: `${a.name}${a.with ? `（跟 ${nameOf(a.with)}）` : ""}从这单拿掉。`, okLabel: "拿掉" }))) return
+    await saveApprentices(
+      s,
+      date,
+      (s.apprentices ?? []).filter((_, i) => i !== index).map((x) => ({ name: x.name, with: x.with })),
+    )
+  }
+
   const targetNote = (id: string) => {
     if (!TARGET_CHEFS.includes(nameOf(id))) return null
     const h = totals.get(id)?.heads ?? 0
@@ -223,6 +260,9 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
     const short = d0 ? shortOf(d0, s) : Math.max(1, s.plan.chefs) - s.chefIds.length
     const replaces = chef === null && d0 ? offHolders(d0, s) : []
     const picked = !!drag && !drag.group && drag.orderIds[0] === s.id && drag.from === chef
+    const cellApprentices = apprenticesInCell(s.apprentices ?? [], s.chefIds, chef)
+    const apprenticeText = (a: { name: string }) => (a.name === "学徒" ? "学徒" : `学徒 ${a.name}`)
+    const smallBtn = { minHeight: 30, border: "1px solid var(--color-accent)", background: "var(--color-surface)", color: "var(--color-accent-700)", font: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer" } as const
     return (
       <div
         key={`${s.id}|${chef ?? ""}`}
@@ -269,19 +309,68 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
           {chef === null && s.chefIds.length > 0 ? <span style={{ color: "var(--color-accent)" }}> · 缺{short}</span> : null}
           {replaces.length ? <span style={{ color: "var(--color-accent)" }}> · 替 {replaces.map(nameOf).join("、")}</span> : null}
         </div>
+        {cellApprentices.length ? (
+          <div title="学徒占位：不算人头、不拿工钱、不进结算" style={{ color: "var(--color-neutral-600)", fontSize: 11.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            +
+            {cellApprentices.map((a, i) => (
+              <span key={a.index}>
+                {i ? "、" : ""}
+                {apprenticeText(a)}
+                {a.stranded && a.with ? <span style={{ color: "var(--color-accent)" }}>（跟的 {nameOf(a.with)} 已不在这单）</span> : null}
+              </span>
+            ))}
+          </div>
+        ) : null}
         {picked ? (
-          // 触屏没有双击：拿起来的单多一个「打开订单」（iPad 2026-11-26）。
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              setDrag(null)
-              onOpenOrder(s.id)
-            }}
-            style={{ marginTop: 4, width: "100%", minHeight: 30, border: "1px solid var(--color-accent)", background: "var(--color-surface)", color: "var(--color-accent-700)", font: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
-          >
-            打开订单
-          </button>
+          <>
+            {cellApprentices.length ? (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 4 }}>
+                {cellApprentices.map((a) => (
+                  <button
+                    key={a.index}
+                    type="button"
+                    title="从这单拿掉这个学徒"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setDrag(null)
+                      void removeApprentice(s, date, a.index)
+                    }}
+                    style={{ ...smallBtn, flex: "1 1 auto", padding: "0 6px" }}
+                  >
+                    {apprenticeText(a)} ×
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
+              {/* 触屏没有双击：拿起来的单多一个「打开订单」（iPad 2026-11-26）。 */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setDrag(null)
+                  onOpenOrder(s.id)
+                }}
+                style={{ ...smallBtn, flex: 1 }}
+              >
+                打开订单
+              </button>
+              {(s.apprentices?.length ?? 0) < MAX_APPRENTICES ? (
+                <button
+                  type="button"
+                  title={chef ? `加一个跟 ${nameOf(chef)} 的学徒（占位，不算工钱）` : "加一个学徒（占位，不算工钱）"}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setDrag(null)
+                    void addApprentice(s, chef, date)
+                  }}
+                  style={{ ...smallBtn, flex: 1 }}
+                >
+                  ＋学徒
+                </button>
+              ) : null}
+            </div>
+          </>
         ) : null}
       </div>
     )

@@ -162,6 +162,8 @@ def fingerprint(packet: dict, *, with_plan: bool = True, with_channel: bool = Tr
     # 外包 (2026-11-18): who runs the party changed. Only on an outsourced order, so every other keeps its fingerprint.
     if party_check.outsourced_mark(o):
         parts["outsourced"] = True
+    # 学徒占位 (2026-12-18, lib/apprentices.ts) is left out on purpose: the chef's sheet does not print it and nobody is
+    # told about it, so adding or removing one does not void a pass.
     # What the customer said on Yelp / Airbnb / Facebook / Instagram (2026-11-25). A message is copied in by hand,
     # sometimes late and with the earlier time the channel shows, so how many there are goes in with the newest
     # time: one backfilled under a newer one still voids the pass. Only on an order whose leads have one, so
@@ -265,7 +267,8 @@ def render(packet: dict) -> list[str]:
     # The crew line the chef sheet prints at the top, stations note word for word - also before any sheet was sent.
     team = party.get("team") or []
     out += party_check.plan_lines(o, [str(t.get("name") or "?") for t in team if t.get("role") != "assistant_chef"],
-                                  [str(t.get("name") or "?") for t in team if t.get("role") == "assistant_chef"])
+                                  [str(t.get("name") or "?") for t in team if t.get("role") == "assistant_chef"],
+                                  {str(t["id"]).lower(): str(t.get("name") or "?") for t in team if t.get("role") != "assistant_chef" and t.get("id")})
     for g in inv.get("guests") or []:
         if not isinstance(g, dict):
             continue

@@ -2544,12 +2544,13 @@ def _print_totals(inv: dict) -> None:
 def _print_plan(row: dict, staffing: dict | None) -> None:
     """The chef sheet's crew line (party_check.plan_lines; the reviewer's packet prints the same): chefs / grills and
     why - a rule plan, or none, counted from today's headcount as the sheet does - who cooks and who helps, the
-    stations note, the promise."""
-    cooks = helpers = None
+    stations note, the promise, the apprentice placeholders (学徒占位)."""
+    cooks = helpers = cook_names = None
     if isinstance(staffing, dict):
         cooks = [str(c.get("name") or "?") for c in staffing.get("cooks") or []]
         helpers = [str(c.get("name") or "?") for c in staffing.get("helpers") or []]
-    for line in party_check.plan_lines(row, cooks, helpers):
+        cook_names = {str(c.get("staffId")).lower(): str(c.get("name") or "?") for c in staffing.get("cooks") or [] if c.get("staffId")}
+    for line in party_check.plan_lines(row, cooks, helpers, cook_names):
         print(line)
 
 

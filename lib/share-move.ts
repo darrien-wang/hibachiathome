@@ -7,6 +7,7 @@
 // 拖满的话迟到超过"极限"（设置里 late_limit，默认 60 分）就算接不上。
 
 import { chainLinks, TABLES_EXTRA_MINUTES, type DispatchParams } from "@/lib/dispatch"
+import type { Apprentice } from "@/lib/apprentices"
 
 export type BoardStop = {
   id: string
@@ -31,6 +32,8 @@ export type BoardStop = {
    * 师傅 id → 占几成（0–1）。平分的单没有这一项。
    */
   shares?: Record<string, number>
+  /** 学徒占位（老板 2026-12-18，lib/apprentices.ts）：只显示，不进人头、份额、接不接得上。 */
+  apprentices?: Apprentice[]
 }
 
 export type BoardParams = { busyMin: number; busyMax: number; arriveEarly: number; lateOk: number; lateLimit: number }

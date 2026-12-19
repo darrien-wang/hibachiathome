@@ -2173,6 +2173,62 @@ def _day_summary_checks() -> None:
     check("  an Airbnb party still owing on the order: held (it has to be marked paid), no text", r.posted == [] and r.has("HOLD", "Airbnb 单还挂着"), r)
 
 
+# ------------------------------------------------------------ 学徒占位 (owner 2026-12-18) --
+# A chef brings an apprentice; the order only holds a placeholder on orders.dispatch_plan.apprentices (lib/apprentices.ts).
+# No pay, no heads, no texts: desk prints them, and warns when the chef they follow was swapped out.
+
+APP_CHEF = "11111111-2222-4333-8444-555555555555"
+APP_GONE = "66666666-7777-4888-8999-aaaaaaaaaaaa"
+
+
+def apprentice_checks() -> None:
+    import order_review
+
+    of = party_check.apprentices_of
+    check("学徒占位 · read as lib/apprentices.ts reads it: names cleaned, 学徒 when blank, a chef id or none, garbage dropped, at most 6",
+          of({"dispatch_plan": {"chefs": 1, "apprentices": [{"name": "  Little   Wang ", "with": APP_CHEF.upper()}, {"name": "", "with": "nope"}, "x", None, {"with": APP_GONE}]}})
+          == [{"name": "Little Wang", "with": APP_CHEF}, {"name": "学徒", "with": None}, {"name": "学徒", "with": APP_GONE}]
+          and of({"dispatch_plan": {"chefs": 1}}) == [] and of({"dispatch_plan": None}) == [] and of({}) == []
+          and len(of({"dispatch_plan": {"apprentices": [{"name": f"A{i}"} for i in range(9)]}})) == 6
+          and of({"dispatch_plan": {"apprentices": [{"name": "学" * 30}]}})[0]["name"] == "学" * 20)
+
+    party = pc_party("RH-20301224-0001", "2030-12-24T19:00:00+00:00", name="Apprentice Test", guests=[pc_guest(f"Guest {i}", "steak", "chicken") for i in range(1, 12)],
+                     team=[{"id": APP_CHEF, "name": "Gary", "role": "lead_chef"}])
+    party["order"]["dispatch_plan"] = {"chefs": 1, "grills": 1, "source": "owner", "apprentices": [{"name": "学徒", "with": APP_CHEF}, {"name": "Little Wang", "with": None}]}
+    lines = party_check.plan_lines(party["order"], ["Gary"], [], {APP_CHEF: "Gary"})
+    check("学徒占位 · the crew line names them and who each follows, and says they are not paid; the plan line itself is unchanged",
+          lines == ["   派工: 1 位师傅 / 1 台灶 · 老板定的 · 已派 Gary",
+                    "         学徒占位: 学徒（跟 Gary）、Little Wang · 师傅自己带的人：不算人头、不拿工钱、不进结算，系统不给学徒发短信"]
+          and pc_kinds(party) == [], None, "\n".join(lines))
+
+    gone = copy.deepcopy(party)
+    gone["order"]["dispatch_plan"]["apprentices"][0]["with"] = APP_GONE
+    lines = party_check.plan_lines(gone["order"], ["Gary"], [], {APP_CHEF: "Gary"})
+    g = party_check.gaps_of(gone)
+    check("  the chef it follows was swapped out: it prints by name, a ! line says to ask the owner, and the party check warns (not blocking)",
+          lines[1:] == ["         学徒占位: 学徒、Little Wang · 师傅自己带的人：不算人头、不拿工钱、不进结算，系统不给学徒发短信",
+                        "         ! 学徒 跟的师傅已经不在这单（换过人）：还去不去问老板"]
+          and [(x["severity"], x["kind"]) for x in g] == [("warn", "apprentice")] and g[0]["title"] == "学徒占位（学徒）跟的师傅已经不在这单名单上（换过人）",
+          None, "\n".join(lines) + "\n" + json.dumps(g, ensure_ascii=False)[:400])
+    check("  the assignments not read (cook_names None): names only, no stranded guess",
+          party_check.plan_lines(gone["order"], None)[1:] == ["         学徒占位: 学徒、Little Wang · 师傅自己带的人：不算人头、不拿工钱、不进结算，系统不给学徒发短信"])
+
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        desk._print_plan(gone["order"], {"cooks": [{"name": "Gary", "staffId": APP_CHEF}], "helpers": []})
+    check("  desk order show prints the same lines, the chef's name from the order's staffing", buf.getvalue().splitlines() == lines, None, buf.getvalue())
+
+    def packet(o: dict) -> dict:
+        return {"order": o, "party": {**party, "order": o}, "emails": [], "forms": [], "channel": []}
+    bare = copy.deepcopy(party["order"])
+    bare["dispatch_plan"] = {"chefs": 1, "grills": 1, "source": "owner"}
+    empty = copy.deepcopy(bare)
+    empty["dispatch_plan"]["apprentices"] = []
+    fp = order_review.fingerprint
+    check("学徒占位 · the review fingerprint leaves them out (the sheet does not print them, nobody is told): adding, emptying or re-pointing one keeps a pass",
+          fp(packet(bare)) == fp(packet(empty)) == fp(packet(party["order"])) == fp(packet(gone["order"])))
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     rules_match_the_ts_export()
@@ -2576,6 +2632,7 @@ def main() -> int:
     chef_text_checks()
     dispatch_plan_checks()
     outsourced_checks()
+    apprentice_checks()
     review_channel_checks()
 
     # A request with no "please" stops a send (owner 2026-11-01). Same samples as tests/voice-check.test.ts.

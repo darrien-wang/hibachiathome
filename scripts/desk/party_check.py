@@ -481,6 +481,48 @@ def partner_invoice_url(order: dict) -> str | None:
     return f"{PARTNER_INVOICE_BASE}/{mark['invoice_token']}" if mark and mark["invoice_token"] else None
 
 
+# --------------------------------------------------------------- apprentices --
+# 学徒占位 (owner 2026-12-18, lib/apprentices.ts): a chef brings an apprentice; the order holds only a placeholder on
+# orders.dispatch_plan.apprentices = [{name, with, at, by}] (with = the chef's staff id, or null). Not a staffing row:
+# no pay, no heads, no settlement, no card tips, no texts. Desk only prints them, and warns when the chef they follow
+# is no longer on the party. Added and removed on the workbench (份额页拖单板, the order's 派工计划).
+
+APPRENTICE_DEFAULT_NAME = "学徒"  # lib/apprentices.ts APPRENTICE_DEFAULT_NAME
+APPRENTICE_NAME_MAX = 20
+MAX_APPRENTICES = 6
+_STAFF_ID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+
+
+def apprentices_of(order: dict) -> list[dict]:
+    """The apprentices on the order as lib/apprentices.ts apprenticesOf reads them: [{name, with}], in the order added."""
+    raw = order.get("dispatch_plan") if isinstance(order, dict) else None
+    items = raw.get("apprentices") if isinstance(raw, dict) else None
+    if not isinstance(items, list):
+        return []
+    out = []
+    for a in items:
+        if not isinstance(a, dict):
+            continue
+        name = a.get("name") if isinstance(a.get("name"), str) else ""
+        name = re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\x7f\u2028\u2029]+", " ", name)).strip()[:APPRENTICE_NAME_MAX].strip()
+        w = a.get("with")
+        w = w.strip().lower() if isinstance(w, str) and _STAFF_ID.fullmatch(w.strip()) else None
+        out.append({"name": name or APPRENTICE_DEFAULT_NAME, "with": w})
+    return out[:MAX_APPRENTICES]
+
+
+def apprentice_label(a: dict, cook_names: dict | None) -> str:
+    """'学徒（跟 Blu）' / '小王': who it follows when that chef's name is known."""
+    chef = (cook_names or {}).get(a["with"]) if a.get("with") else None
+    return f"{a['name']}（跟 {chef}）" if chef else a["name"]
+
+
+def stranded_apprentices(order: dict, cook_ids) -> list[dict]:
+    """The apprentices following a chef who is no longer cooking this party (cook_ids: the cooks' staff ids)."""
+    cooks = {str(i).lower() for i in cook_ids or []}
+    return [a for a in apprentices_of(order) if a["with"] and a["with"] not in cooks]
+
+
 def first_name(name: str | None) -> str:
     n = str(name or "").strip()
     return "" if not n or re.search(r"\d{3}", n) else n.split()[0]
@@ -828,6 +870,13 @@ def crew_gaps(party: dict) -> list[dict]:
                         f"都要上灶就改计划（desk order set {no} --chefs {len(cooks)} --grills {len(cooks)}）；只是来帮忙的，在工作台派工里改成帮手",
                         [{"src": "plan", "label": "派工", "at": None,
                           "text": f"主厨 {'、'.join(cooks)}；计划 {plan['chefs']} 位师傅 / {plan['grills']} 台灶（{PLAN_SOURCES.get(plan['source'], plan['source'])}）"}]))
+    # 学徒占位跟的那位师傅换掉了（拖单换人不会自动删学徒）：还去不去老板定。
+    team = party.get("team") or []
+    stranded = stranded_apprentices(order, [t.get("id") for t in team if t.get("role") != "assistant_chef" and t.get("id")])
+    if stranded:
+        out.append(_gap("warn", "apprentice", f"学徒占位（{'、'.join(a['name'] for a in stranded)}）跟的师傅已经不在这单名单上（换过人）",
+                        "问老板：不去就在工作台订单「派工计划」里点 × 拿掉；跟新师傅去就在份额页拖单板新师傅那格重新加",
+                        [{"src": "plan", "label": "学徒占位", "at": None, "text": "、".join(a["name"] for a in stranded)}]))
     return out
 
 
@@ -1063,10 +1112,12 @@ def sheet_lines(party: dict, today: str | None = None) -> list[tuple[str, str]]:
 
 # ---------------------------------------------------------------- printing --
 
-def plan_lines(order: dict, cooks: list[str] | None, helpers: list[str] | None = None) -> list[str]:
+def plan_lines(order: dict, cooks: list[str] | None, helpers: list[str] | None = None, cook_names: dict | None = None) -> list[str]:
     """The crew line at the top of the chef sheet as desk prints it (`desk order show`, the reviewer's 【二】): chefs /
     grills and why, who cooks and who helps, the stations note the sheet prints word for word, the promise the plan
     carries. cooks / helpers: the names on the order; None = the assignments were not read.
+    cook_names: the cooks' staff id (lower case) -> name, for the apprentice placeholders (学徒占位, lib/apprentices.ts):
+    who each follows, and which follow a chef no longer on the party. None = not known; they print by name only.
     An outsourced party (外包): who runs it and the partner's invoice link instead of chefs and grills; what the customer
     was promised (stations note, the promise) still prints - the partner has to keep it."""
     plan = effective_plan(order)
@@ -1093,6 +1144,14 @@ def plan_lines(order: dict, cooks: list[str] | None, helpers: list[str] | None =
     if cooks is not None:
         head += f" · 已派 {' + '.join(cooks) if cooks else '还没派'}" + (f" · 帮手 {', '.join(helpers)}" if helpers else "")
     out = [head]
+    apprentices = apprentices_of(order)
+    if apprentices:
+        out.append(f"         学徒占位: {'、'.join(apprentice_label(a, cook_names) for a in apprentices)}"
+                   " · 师傅自己带的人：不算人头、不拿工钱、不进结算，系统不给学徒发短信")
+        if cook_names is not None:
+            gone = stranded_apprentices(order, cook_names.keys())
+            if gone:
+                out.append(f"         ! {'、'.join(a['name'] for a in gone)} 跟的师傅已经不在这单（换过人）：还去不去问老板")
     if plan["stations_note"]:
         out.append(f"         站位（备料单原样印出）: {plan['stations_note']}")
     pr = plan["promise"]

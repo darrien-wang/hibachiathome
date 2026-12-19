@@ -15,6 +15,7 @@ import { staleHolders, teamNeedingSheet, type SheetLink } from "@/lib/chef-notif
 import { wallToInstant } from "@/lib/first-response"
 import { outsourcedMark, partnerInvoiceUrl, splitOutsourced } from "@/lib/outsourced"
 import { shareFractions } from "@/lib/guest-share"
+import { apprenticesOf, type Apprentice } from "@/lib/apprentices"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -172,6 +173,8 @@ export async function GET(request: NextRequest) {
     difficulty: { score: number; note: string | null; source: string | null } | null
     /** 客人点名要的师傅（订单上的 requested_staff_member_id），拖单换人时提醒。 */
     requestedChefId: string | null
+    /** 学徒占位（老板 2026-12-18，lib/apprentices.ts）：师傅自己带的人，只有名字和跟谁，不算人头不拿工钱。 */
+    apprentices: Apprentice[]
   }
   const resolver = makeResolver({ googleKey: process.env.GOOGLE_MAPS_API_KEY || null })
   const stops: StopRow[] = []
@@ -207,6 +210,7 @@ export async function GET(request: NextRequest) {
       })(),
       difficulty: r.difficulty_score ? { score: r.difficulty_score, note: r.difficulty_note ?? null, source: r.difficulty_source ?? null } : null,
       requestedChefId: r.requested_staff_member_id ?? null,
+      apprentices: apprenticesOf(r.dispatch_plan),
     })
   }
 

@@ -10,6 +10,7 @@ import { TileMap } from "@/components/schedule/TileMap"
 import { coolerSheetHtml, type CoolerParty } from "@/lib/cooler-sheet"
 import { fullStockSheetHtml } from "@/lib/full-stock-sheet"
 import { dayMapTitle } from "@/lib/outsourced"
+import { apprenticeLabel, type Apprentice } from "@/lib/apprentices"
 
 // 一天几场摆到地图上，并算出最少要几个师傅、谁接谁（老板 2026-09-29）。
 // 排班规则照的是他们人工的算法，见 lib/dispatch.ts。
@@ -50,6 +51,8 @@ type Stop = {
   pending?: { add: string[]; remove: string[] }
   /** 难度小结（老板 2026-11-13）：1–5 分 + 理由；source owner = 老板定的 */
   difficulty?: { score: number; note: string | null; source: string | null } | null
+  /** 学徒占位（老板 2026-12-18，lib/apprentices.ts）：师傅自己带的人，只显示，不算师傅也不拿工钱。在份额页拖单板上加减。 */
+  apprentices?: Apprentice[]
 }
 /**
  * 外包的单（老板 2026-11-18，lib/outsourced.ts）：合作公司去做。不上地图、不进排班线、不算师傅数，
@@ -836,6 +839,12 @@ export function DayMap({ adminKey, date, onClose, onOpenOrder }: { adminKey: str
                           {/* 两位以上师傅的单（规则 / 老板 / 答应过客人）：图上点名，派少了标红——Eileen 10-17 两台灶答应了没派 */}
                           {s.plan && (s.plan.chefs > 1 || s.plan.grills > 1) ? <Tag cls="tag-accent">{s.plan.chefs} 厨 · {s.plan.grills} 灶{s.plan.source === "promise" ? "（答应过）" : ""}</Tag> : null}
                           <span style={{ color: "var(--color-neutral-600)" }} title={`${s.headsNote ?? ""}（小孩按 0.5 人）`}> · {headsText(s.guests)} 人</span>
+                          {s.apprentices?.length ? (
+                            <span style={{ color: "var(--color-neutral-600)" }} title="学徒占位：不算师傅、不拿工钱，在份额页拖单板上加减">
+                              {" · +"}
+                              {s.apprentices.map((a) => apprenticeLabel(a, (cid) => chefName.get(cid))).join("、")}
+                            </span>
+                          ) : null}
                           {/* 难度：鼠标移上去看理由，点一下改分（以老板改的为准） */}
                           <button
                             type="button"

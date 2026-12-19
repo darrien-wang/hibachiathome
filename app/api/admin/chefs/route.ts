@@ -34,6 +34,7 @@ import { ackNotices } from "@/lib/chef-notices"
 import { phoneDigits10 } from "@/lib/staff-phones"
 import { roleOf, STAFF_ROLES } from "@/lib/staff-roles"
 import { isOutsourced, keepOutsourcedMark, outsourceBlocker, outsourcedMark, partnerInvoiceUrl, withOutsourcedMark, type OutsourcedMark } from "@/lib/outsourced"
+import { apprenticesOf, keepApprentices, MAX_APPRENTICES, nextApprentices, withApprentices } from "@/lib/apprentices"
 import { newInvoiceToken } from "@/lib/partner-invoice"
 import { assignPartner } from "@/lib/partner-settlement-server"
 import { instantToWallIso } from "@/lib/first-response"
@@ -722,7 +723,7 @@ const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]
 const str = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "")
 const int = (v: unknown, fallback = 0) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : fallback)
 const dateOrNull = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
-const OWNER_ACTIONS = new Set(["update_profile", "update_docs", "settle", "unsettle", "approve_receipt", "reject_receipt", "delete_file", "delete_perf", "set_cash", "archive", "delete_chef", "issue_assets", "return_asset", "delete_asset", "set_settlement", "card_lookup", "recompute_gratuity", "add_adjustment", "set_tables", "add_review", "delete_review", "settle_reviews", "settle_logistics", "mark_logistics", "set_logistics_owner", "set_prep_note", "set_dispatch_plan", "set_difficulty", "set_outsourced"])
+const OWNER_ACTIONS = new Set(["update_profile", "update_docs", "settle", "unsettle", "approve_receipt", "reject_receipt", "delete_file", "delete_perf", "set_cash", "archive", "delete_chef", "issue_assets", "return_asset", "delete_asset", "set_settlement", "card_lookup", "recompute_gratuity", "add_adjustment", "set_tables", "add_review", "delete_review", "settle_reviews", "settle_logistics", "mark_logistics", "set_logistics_owner", "set_prep_note", "set_dispatch_plan", "set_difficulty", "set_outsourced", "set_apprentices"])
 
 /** What an outsourced order answers to an assign / a prep-sheet send (409, code "outsourced"). */
 const OUTSOURCED_REFUSAL = "这单外包给合作公司了，我们不派师傅、不发备料单。要自己做，先在当天的派单地图里点「改回直营」。"
@@ -1667,8 +1668,9 @@ export async function POST(request: NextRequest) {
             set_at: now,
           }
         }
-        // 外包标记（lib/outsourced.ts）跟着计划走，不能被这次重写抹掉。
-        const stored = keepOutsourcedMark((ordRow as { dispatch_plan?: unknown }).dispatch_plan, plan)
+        // 外包标记（lib/outsourced.ts）和学徒占位（lib/apprentices.ts）跟着计划走，不能被这次重写抹掉。
+        const prevPlan = (ordRow as { dispatch_plan?: unknown }).dispatch_plan
+        const stored = keepApprentices(prevPlan, keepOutsourcedMark(prevPlan, plan))
         const { error } = await supabase.from("orders").update({ dispatch_plan: stored, required_staff_count: plan.chefs, updated_at: now }).eq("id", body.order_id)
         if (error) throw error
         await supabase.from("order_events").insert({
@@ -1681,8 +1683,39 @@ export async function POST(request: NextRequest) {
         const { data: asgRows } = await supabase.from("order_staff_assignments").select("assignment_role").eq("order_id", body.order_id).in("assignment_status", ACTIVE_ASSIGNMENT)
         const cooks = (asgRows ?? []).filter((a) => a.assignment_role !== HELPER_ROLE).length
         const helpers = (asgRows ?? []).length - cooks
-        const lint = lintOrderStaffing({ ...(ordRow as OrderForPlan), dispatch_plan: plan }, { cooks, helpers })
+        const lint = lintOrderStaffing({ ...(ordRow as OrderForPlan), dispatch_plan: stored }, { cooks, helpers })
         return NextResponse.json({ ok: true, plan, lint })
+      }
+      case "set_apprentices": {
+        // 学徒占位（老板 2026-12-18，lib/apprentices.ts）：师傅自己带去的人，员工表里没有，只写名字和跟谁。
+        // 整份名单换成传来的这几个（可以是空）。存在 orders.dispatch_plan.apprentices，不进派工名单：
+        // 不算工钱、不分人头、不进结算、不分刷卡小费、不算份额，谁都不发短信。
+        if (!isUuid(body.order_id)) return NextResponse.json({ error: "order_id required" }, { status: 400 })
+        if (!Array.isArray(body.apprentices)) return NextResponse.json({ error: "apprentices: [{ name, with }]（可以是空）" }, { status: 400 })
+        const { data: ordA } = await supabase.from("orders").select("id, event_start, guest_adult_count, guest_child_count, invoice_data, dispatch_plan").eq("id", body.order_id).maybeSingle()
+        if (!ordA) return NextResponse.json({ error: "order not found" }, { status: 404 })
+        const rawA = (ordA as { dispatch_plan?: unknown }).dispatch_plan
+        const before = apprenticesOf(rawA)
+        const after = nextApprentices(before, body.apprentices, now, `workbench:${actor.alias}`)
+        if (!after) return NextResponse.json({ error: `一单最多 ${MAX_APPRENTICES} 个学徒` }, { status: 400 })
+        // 外包单我们不去人，也就不挂学徒；拿掉照常可以。
+        if (after.length > before.length && isOutsourced(ordA as { dispatch_plan?: unknown })) return NextResponse.json({ error: OUTSOURCED_REFUSAL, code: "outsourced" }, { status: 409 })
+        const same = before.length === after.length && before.every((a, i) => a.name === after[i].name && a.with === after[i].with)
+        const storedA = same ? rawA : withApprentices(rawA, after)
+        if (!same) {
+          const { error } = await supabase.from("orders").update({ dispatch_plan: storedA, updated_at: now }).eq("id", body.order_id)
+          if (error) throw error
+          await supabase.from("order_events").insert({
+            order_id: body.order_id,
+            actor: `workbench:${actor.alias}`,
+            action: "apprentices_set",
+            metadata: { apprentices: after.map((a) => ({ name: a.name, with: a.with })), was: before.map((a) => ({ name: a.name, with: a.with })) },
+          })
+        }
+        const { data: asgA } = await supabase.from("order_staff_assignments").select("assignment_role").eq("order_id", body.order_id).in("assignment_status", ACTIVE_ASSIGNMENT)
+        const cooksA = (asgA ?? []).filter((a) => a.assignment_role !== HELPER_ROLE).length
+        const lintA = lintOrderStaffing({ ...(ordA as OrderForPlan), dispatch_plan: storedA }, { cooks: cooksA, helpers: (asgA ?? []).length - cooksA })
+        return NextResponse.json({ ok: true, apprentices: apprenticesOf(storedA), unchanged: same, lint: lintA })
       }
       case "set_outsourced": {
         // 外包（老板 2026-11-18，lib/outsourced.ts）：这单卖给合作公司、他们去做。outsourced:true 标上，false 改回直营。
@@ -1718,9 +1751,11 @@ export async function POST(request: NextRequest) {
         const note = str(body.note, 200) || was?.note || null
         const mark: OutsourcedMark = { at: was?.at ?? now, by: was?.by ?? `workbench:${actor.alias}`, invoice_token: was?.invoice_token ?? newInvoiceToken(), ...(note ? { note } : {}) }
         const changed = !was || was.at !== mark.at || was.invoice_token !== mark.invoice_token || (was.note ?? null) !== (mark.note ?? null)
+        // 学徒占位（lib/apprentices.ts）跟着我们的师傅走：外包出去就一起拿掉，和撤人一样。
+        const apprenticesOff = apprenticesOf(rawPlan)
         // 先标记再撤人：撤人失败了再点一次就行（这一步可以重复），反过来会留下一单没人也没标外包的。
-        if (changed) {
-          const { error } = await supabase.from("orders").update({ dispatch_plan: withOutsourcedMark(rawPlan, mark), updated_at: now }).eq("id", oid)
+        if (changed || apprenticesOff.length) {
+          const { error } = await supabase.from("orders").update({ dispatch_plan: withApprentices(withOutsourcedMark(rawPlan, mark), []), updated_at: now }).eq("id", oid)
           if (error) throw error
         }
         // 外包给哪家（老板 2026-11-23）：partner_id 带了就顺手指派；没带就不动原来选的。
@@ -1737,12 +1772,19 @@ export async function POST(request: NextRequest) {
         const { data: offStaff } = offIds.length ? await supabase.from("staff_members").select("id, display_name, full_name").in("id", offIds) : { data: [] as Array<{ id: string; display_name: string | null; full_name: string | null }> }
         const offName = new Map((offStaff ?? []).map((s) => [String(s.id), String(s.display_name ?? s.full_name ?? "").trim() || "?"]))
         const removed = off.map((a) => ({ id: a.staff_member_id, name: offName.get(a.staff_member_id) ?? "?", role: a.assignment_role }))
-        if (changed || off.length) {
+        if (changed || off.length || apprenticesOff.length) {
           await supabase.from("order_events").insert({
             order_id: oid,
             actor: `workbench:${actor.alias}`,
             action: "outsourced_set",
-            metadata: { ...(was ? { again: true } : {}), cancelled: off.length, removed, names: removed.map((r) => r.name), ...(mark.note ? { note: mark.note } : {}) },
+            metadata: {
+              ...(was ? { again: true } : {}),
+              cancelled: off.length,
+              removed,
+              names: removed.map((r) => r.name),
+              ...(apprenticesOff.length ? { apprentices_removed: apprenticesOff.map((a) => ({ name: a.name, with: a.with })) } : {}),
+              ...(mark.note ? { note: mark.note } : {}),
+            },
           })
         }
         return NextResponse.json({
