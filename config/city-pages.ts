@@ -155,7 +155,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Los Angeles?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, with a $599 event minimum. That covers the chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show. Weekday Special pricing ($54.90/adult, Mon–Thu, with a free appetizer of your choice: gyoza, edamame or spring rolls) is available too.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, with a $599 event minimum. That covers the chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show. Weekday Special pricing ($54.90/adult, Mon–Thu, with a free appetizer of your choice: gyoza, edamame or spring rolls) is available too. Holiday periods are excluded. Choose your event date to see the rate.",
       },
       {
         question: "Do I need to provide tables and chairs?",
@@ -620,7 +620,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Culver City?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, with a free appetizer of your choice: gyoza, edamame or spring rolls) is available.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, with a free appetizer of your choice: gyoza, edamame or spring rolls) is available. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["santa-monica", "beverly-hills", "los-angeles"],
@@ -710,7 +710,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Burbank?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, fried rice, vegetables, salad and the show included. Weekday Special pricing ($54.90/adult, Mon–Thu, with a free appetizer of your choice: gyoza, edamame or spring rolls) applies here too.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, fried rice, vegetables, salad and the show included. Weekday Special pricing ($54.90/adult, Mon–Thu, with a free appetizer of your choice: gyoza, edamame or spring rolls) applies here too. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["north-hollywood", "glendale", "pasadena"],
@@ -800,7 +800,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Thousand Oaks?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum \u2014 chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon\u2013Thu, any party size) applies here too.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum \u2014 chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon\u2013Thu, any party size) applies here too. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["simi-valley", "woodland-hills", "malibu"],
@@ -890,7 +890,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in West Covina?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum \u2014 chef, grill, 2 proteins per guest, veggies, fried rice, salad and the live show included, with no travel fee. Weekday Special pricing ($54.90/adult, Mon\u2013Thu, any party size) is available.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum \u2014 chef, grill, 2 proteins per guest, veggies, fried rice, salad and the live show included, with no travel fee. Weekday Special pricing ($54.90/adult, Mon\u2013Thu, any party size) is available. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["rowland-heights", "diamond-bar", "whittier"],
@@ -980,7 +980,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Whittier?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum \u2014 chef, grill, 2 proteins per guest, fried rice, vegetables, salad and the show included, with no travel fee. Weekday Special pricing ($54.90/adult, Mon\u2013Thu, any party size) applies here too.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum \u2014 chef, grill, 2 proteins per guest, fried rice, vegetables, salad and the show included, with no travel fee. Weekday Special pricing ($54.90/adult, Mon\u2013Thu, any party size) applies here too. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["cerritos", "west-covina", "long-beach"],
@@ -1070,7 +1070,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Arcadia?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, with a free appetizer of your choice: gyoza, edamame or spring rolls) is available.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, with a free appetizer of your choice: gyoza, edamame or spring rolls) is available. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["pasadena", "san-gabriel", "glendale"],
@@ -1340,7 +1340,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Diamond Bar?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, with a free appetizer of your choice: gyoza, edamame or spring rolls) applies here too.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, with a free appetizer of your choice: gyoza, edamame or spring rolls) applies here too. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["rowland-heights", "corona", "san-gabriel"],
@@ -1620,7 +1620,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Woodland Hills?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the show included. Weekday Special pricing ($54.90/adult, Mon–Thu, with a free appetizer of your choice: gyoza, edamame or spring rolls) applies here too.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the show included. Weekday Special pricing ($54.90/adult, Mon–Thu, with a free appetizer of your choice: gyoza, edamame or spring rolls) applies here too. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["encino", "chatsworth", "burbank"],
@@ -1802,7 +1802,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Irvine?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free with a $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the show included. Weekday Special pricing ($54.90/adult, Mon–Thu, with a free appetizer of your choice: gyoza, edamame or spring rolls) is also available in California.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free with a $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the show included. Weekday Special pricing ($54.90/adult, Mon–Thu, with a free appetizer of your choice: gyoza, edamame or spring rolls) is also available in California. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["newport-beach", "huntington-beach", "anaheim"],
@@ -2350,7 +2350,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Riverside?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the show included. Weekday Special ($54.90/adult, Mon–Thu, with a free appetizer of your choice: gyoza, edamame or spring rolls) applies in California too.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the show included. Weekday Special ($54.90/adult, Mon–Thu, with a free appetizer of your choice: gyoza, edamame or spring rolls) applies in California too. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["corona", "temecula", "anaheim"],
@@ -2894,7 +2894,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Corona?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the show included. Weekday Special ($54.90/adult, Mon–Thu, with a free appetizer of your choice: gyoza, edamame or spring rolls) also applies.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the show included. Weekday Special ($54.90/adult, Mon–Thu, with a free appetizer of your choice: gyoza, edamame or spring rolls) also applies. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["riverside", "anaheim", "temecula"],
@@ -3170,7 +3170,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at a Joshua Tree rental cost?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, kids under 5 eat free, with a $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the live show included — plus the travel fee shown in your quote. Monday–Thursday parties get the $54.90/adult Weekday Special, any party size.",
+          "$59.90 per adult, $29.90 per child 5–12, kids under 5 eat free, with a $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the live show included — plus the travel fee shown in your quote. Monday–Thursday parties get the $54.90/adult Weekday Special, any party size. Holiday periods are excluded. Choose your event date to see the rate.",
       },
       {
         question: "Is winter too cold for an outdoor hibachi dinner?",
@@ -3266,7 +3266,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does a Big Bear hibachi party cost?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, kids under 5 eat free, with a $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the live show included — plus the travel fee shown in your quote. Monday–Thursday parties get the $54.90/adult Weekday Special, any party size.",
+          "$59.90 per adult, $29.90 per child 5–12, kids under 5 eat free, with a $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the live show included — plus the travel fee shown in your quote. Monday–Thursday parties get the $54.90/adult Weekday Special, any party size. Holiday periods are excluded. Choose your event date to see the rate.",
       },
       {
         question: "Do you cook in the snow?",
@@ -3362,7 +3362,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at a La Quinta rental cost?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, kids under 5 eat free, with a $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the live show included — plus the travel fee shown in your quote. Monday–Thursday parties get the $54.90/adult Weekday Special, any party size.",
+          "$59.90 per adult, $29.90 per child 5–12, kids under 5 eat free, with a $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the live show included — plus the travel fee shown in your quote. Monday–Thursday parties get the $54.90/adult Weekday Special, any party size. Holiday periods are excluded. Choose your event date to see the rate.",
       },
       {
         question: "How do gated communities work?",
@@ -3458,7 +3458,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at a La Jolla rental cost?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, kids under 5 eat free, with a $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the live show included — plus any travel fee shown in your quote. Monday–Thursday parties get the $54.90/adult Weekday Special, any party size.",
+          "$59.90 per adult, $29.90 per child 5–12, kids under 5 eat free, with a $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the live show included — plus any travel fee shown in your quote. Monday–Thursday parties get the $54.90/adult Weekday Special, any party size. Holiday periods are excluded. Choose your event date to see the rate.",
       },
       {
         question: "What about June Gloom?",
@@ -3558,7 +3558,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Santa Barbara?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, kids under 5 eat free, with a $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the live show included — plus the travel fee shown in your quote. Monday–Thursday parties get the $54.90/adult Weekday Special, any party size.",
+          "$59.90 per adult, $29.90 per child 5–12, kids under 5 eat free, with a $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the live show included — plus the travel fee shown in your quote. Monday–Thursday parties get the $54.90/adult Weekday Special, any party size. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     rentalChecklist: [
@@ -3646,7 +3646,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at an Idyllwild cabin cost?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, kids under 5 eat free, with a $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the live show included — plus the travel fee shown in your quote. Monday–Thursday parties get the $54.90/adult Weekday Special, any party size.",
+          "$59.90 per adult, $29.90 per child 5–12, kids under 5 eat free, with a $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the live show included — plus the travel fee shown in your quote. Monday–Thursday parties get the $54.90/adult Weekday Special, any party size. Holiday periods are excluded. Choose your event date to see the rate.",
       },
       {
         question: "Is it too cold up the mountain for an outdoor dinner?",
@@ -3748,7 +3748,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in San Pedro?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["torrance", "long-beach", "lakewood"],
@@ -3838,7 +3838,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Lakewood?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["long-beach", "cerritos", "torrance"],
@@ -3928,7 +3928,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Cerritos?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["lakewood", "whittier", "anaheim"],
@@ -4018,7 +4018,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Sherman Oaks?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["encino", "north-hollywood", "burbank"],
@@ -4108,7 +4108,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Encino?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["sherman-oaks", "woodland-hills", "north-hollywood"],
@@ -4198,7 +4198,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Chatsworth?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["woodland-hills", "simi-valley", "santa-clarita"],
@@ -4288,7 +4288,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in North Hollywood?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["burbank", "sherman-oaks", "glendale"],
@@ -4378,7 +4378,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Buena Park?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["fullerton", "anaheim", "cerritos"],
@@ -4468,7 +4468,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Fullerton?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["buena-park", "anaheim", "whittier"],
@@ -4558,7 +4558,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Vista?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["oceanside", "san-diego", "temecula"],
@@ -4648,7 +4648,7 @@ export const cityPages: CityPage[] = [
       {
         question: "What does hibachi at home cost in Simi Valley?",
         answer:
-          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too.",
+          "$59.90 per adult, $29.90 per child 5–12, and kids under 5 eat free, $599 event minimum — chef, grill, 2 proteins per guest, garlic fried rice, vegetables, salad and the live show included. Weekday Special pricing ($54.90/adult, Mon–Thu, any party size) applies here too. Holiday periods are excluded. Choose your event date to see the rate.",
       },
     ],
     nearby: ["thousand-oaks", "chatsworth", "woodland-hills"],
