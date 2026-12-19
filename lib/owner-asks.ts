@@ -12,6 +12,7 @@ import type { InboxEvent } from "./inbox"
 //      means the desk is not answering (it went down, as the network did on 11-24 06:5x), so the phone
 //      rings for it as before.
 // Phone calls (请回电, 现场报警) ring through Twilio and are not touched here.
+// 不再提醒 on either kind (App 2.3.5, 2026-12-19): lib/mobile-mute.ts.
 
 export const OWNER_ASK_TTL_HOURS = 12
 export const OWNER_KIND = "owner"

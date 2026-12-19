@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { resolveAdminActor } from "@/lib/admin-auth"
 import { computeInbox } from "@/lib/inbox"
+import { muteMobileEvent } from "@/lib/mobile-mute"
 import { appVersionFromUA, isOpenAsk, mobileEvents, type OwnerAskRow } from "@/lib/owner-asks"
 import { createServerSupabaseClient } from "@/lib/supabase"
 
@@ -43,4 +44,29 @@ export async function GET(request: NextRequest) {
     counts: { ...counts, ownerAsks: asks.length },
     events: mobileEvents(events, asks, { now, appVersion }),
   })
+}
+
+// 不再提醒 on one of the events above (App 2.3.5+), by its key:
+//   POST { action: "mute", key } -> { ok: true, done: "lead" | "chef" | "gone" | "phone_only" }
+// A 客服没回 item gets the desk's own 「不用回」 (desk ack); lib/mobile-mute.ts has the rules. An App that
+// gets anything but a 2xx here (an older server answers 405) snoozes the item for 15 minutes instead.
+export async function POST(request: NextRequest) {
+  const actor = await resolveAdminActor(request)
+  if (!actor) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 })
+  const supabase = createServerSupabaseClient()
+  if (!supabase) return NextResponse.json({ ok: false, error: "supabase not configured" }, { status: 500 })
+  let body: { action?: unknown; key?: unknown } | null
+  try {
+    body = await request.json()
+  } catch {
+    return NextResponse.json({ ok: false, error: "invalid json" }, { status: 400 })
+  }
+  if (body?.action !== "mute") return NextResponse.json({ ok: false, error: "unknown action" }, { status: 400 })
+  const key = typeof body.key === "string" ? body.key.trim() : ""
+  if (!key || key.length > 300) return NextResponse.json({ ok: false, error: "key required" }, { status: 400 })
+  try {
+    return NextResponse.json(await muteMobileEvent(supabase, key, actor.alias))
+  } catch (error) {
+    return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : String(error) }, { status: 500 })
+  }
 }
