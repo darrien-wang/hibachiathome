@@ -1356,5 +1356,17 @@
       "Keep requests for a specific chef subject to availability. Leave individual written confirmations and cancellation terms intact."
     ],
     "passes": true
+  },
+  {
+    "id": "GEO-PUBLIC-FACTS-001",
+    "priority": "P1",
+    "category": "functional",
+    "description": "Give planners and search assistants consistent location, availability, quote and holiday information.",
+    "steps": [
+      "Match the published city directory to the sitemap and show how to handle unlisted locations.",
+      "Keep indicative times, incomplete mileage, holiday exclusions and custom-party pricing explicit.",
+      "Show estimated headcount, rental host checks and the difference between requesting a price and reserving a date in the FAQ, structured answers and AI text."
+    ],
+    "passes": true
   }
 ]

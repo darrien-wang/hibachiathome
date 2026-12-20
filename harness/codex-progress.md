@@ -3142,3 +3142,9 @@ See [the verification record](verification/2026-12-20-desk-blog/results.md). Che
 Removed blanket claims about who employs the chef and when a name will be supplied. Included the balance email draft, English and Spanish content, search metadata, and both generated AI text routes. Specific requests remain subject to availability. No dispatch, payment, pricing or message delivery logic changed.
 
 Local verification and limits are in [the copy review](verification/2026-12-20-chef-copy/results.md). Recheck public pages and cached AI text after release.
+
+## 2026-12-20 - GEO-PUBLIC-FACTS-001
+
+The public FAQ now explains an estimate before RSVPs are final, rental host checks and the separate reservation step. The long AI summary and HTML link to the same published cities as the sitemap. Sample times, custom quotes, unconfirmed travel and holiday periods are qualified. The sitemap dates reflect the verified December 19 and 20 releases. Keep individual city content and operational pricing unchanged.
+
+See [offline checks](verification/2026-12-20-geo-facts/results.md). This candidate has no production release. Recheck affected sitemap dates at release and keep booking outcomes separate from search answer samples.

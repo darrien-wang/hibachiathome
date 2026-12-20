@@ -9,7 +9,7 @@ export const faqItems = [
 
 Kids: $${pricing.children.basic.toFixed(2)} for ages 5-12, and kids under 5 eat free
 
-Weekday Special (Mon–Thu, any party size): $54.90 per adult, $27.45 per child, plus a free appetizer of your choice (gyoza, edamame or spring rolls)
+Weekday Special (Mon–Thu, any party size, excluding holiday periods): $54.90 per adult, $27.45 per child, plus a free appetizer of your choice (gyoza, edamame or spring rolls)
 
 Gratuity: 20–25% of the final bill is customary
 
@@ -92,7 +92,17 @@ Want the fried rice loaded? Add shrimp or chicken to it for $10 each, and extra 
   {
     question: "How do I make a reservation?",
     answer:
-      "Booking is simple and straightforward:\n\n- Get an instant quote at www.realhibachi.com\n- Select your preferred date and package\n- Provide your guest count and contact information\n- We confirm the booking with you directly\n\nFor parties of any size, you only need to make a single reservation. We'll arrange the appropriate number of chefs based on your guest count.",
+      "Requesting a quote does not reserve your date. On our quote page, enter a US mobile number and email and agree to receive texts. Choose your date and start time, enter the city or ZIP code and estimate your guest count.\n\nTo reserve the date, choose “Lock your date” and finish that step. If you prefer to talk first, send a booking request and wait for our team to confirm. One booking covers your group.",
+  },
+  {
+    question: "Can I get a hibachi quote before everyone has RSVP’d?",
+    answer:
+      "Yes. If 10 guests are confirmed and four are undecided, enter your best estimate once. Count adults (13+) and kids ages 5–12 separately. Kids under 5 eat free. You can update the count through the day before dinner. On the day, you can only add guests. The $599 minimum still applies.",
+  },
+  {
+    question: "What should I ask my vacation rental host before booking hibachi?",
+    answer:
+      "For a rental in Palm Springs, La Quinta or elsewhere, ask your host in writing whether an outside chef can bring a propane grill and cook outdoors. Ask where the grill can go, whether flame tricks are allowed and when cleanup needs to finish. Give separate counts for overnight guests and dinner visitors, and ask whether the chef counts toward the property’s limit.",
   },
   {
     question: "Can I change the headcount after I book?",

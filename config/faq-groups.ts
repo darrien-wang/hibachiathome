@@ -58,7 +58,9 @@ export const faqGroups: FaqGroup[] = [
     items: [
       EXTRA.weather,
       ...pick("What is your cancellation policy?", { open: true }),
+      ...pick("Can I get a hibachi quote before everyone has RSVP’d?", { cta: { label: "Get a quote", href: QUOTE_HREF } }),
       ...pick("Can I change the headcount after I book?"),
+      ...pick("What should I ask my vacation rental host before booking hibachi?"),
       ...pick("How do I make a reservation?", { cta: { label: "Start a booking", href: QUOTE_HREF } }),
       ...pick("What if the chef doesn't show up?"),
     ],

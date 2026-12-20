@@ -15,7 +15,7 @@ const spec = {
     title: "Real Hibachi booking API for AI agents",
     version: "1.0.0",
     description: [
-      "Private hibachi chef at home in Southern California. Use these endpoints to check a date, get an exact price, and, with the customer's permission, request a quote that we text and email to them.",
+      "Private hibachi chef at home in Southern California. Use these endpoints to check a date, check pricing, and, with the customer's permission, request a quote that we text and email to them.",
       "Agents never take payment: the customer locks the date through the link we send them (a $9.90 deposit by card, which comes off the party total; the rest is settled after the party).",
       `Business facts in plain text: ${SITE}/llms.txt. People can also call or text (213) 770-7788.`,
     ].join("\n\n"),
@@ -26,18 +26,18 @@ const spec = {
     "/api/quote/slot-availability": {
       get: {
         operationId: "checkDate",
-        summary: "Check which start times are open on a date",
+        summary: "Check estimated availability for four sample start times",
         parameters: [{ name: "date", in: "query", required: true, schema: { type: "string", format: "date" }, example: "2026-10-17" }],
         responses: {
           "200": {
-            description: "Open start times (local Pacific time) for the date.",
+            description: "Estimates for 1, 4, 7 and 9 pm Pacific. Ask the team about full or unlisted times. This check does not hold a date.",
             content: {
               "application/json": {
                 schema: {
                   type: "object",
                   properties: {
                     date: { type: "string", format: "date" },
-                    remaining: { type: "integer", description: "Parties we can still take that day" },
+                    remaining: { type: "integer", description: "Estimated daily capacity remaining, subject to confirmation" },
                     slots: {
                       type: "array",
                       items: { type: "object", properties: { time: { type: "string", example: "16:00" }, available: { type: "boolean" } } },
@@ -53,17 +53,17 @@ const spec = {
     "/api/agent/price": {
       get: {
         operationId: "getPrice",
-        summary: "Exact price for a party",
-        description: "Same rules the website and our quotes use: per-guest rate, Weekday Special (Mon-Thu), $599 minimum, travel past 50 driving miles. Gratuity and add-ons are extra.",
+        summary: "Check party pricing by date, guest count and ZIP",
+        description: "Same rules the website and our quotes use: per-guest rate, Weekday Special (Mon-Thu excluding holiday periods), $599 minimum, travel past 50 driving miles. Gratuity and add-ons are extra.",
         parameters: [
           { name: "adults", in: "query", required: true, schema: { type: "integer", minimum: 1 }, description: "Guests 13 and older" },
           { name: "kids", in: "query", schema: { type: "integer", minimum: 0 }, description: "Ages 5-12" },
           { name: "under5", in: "query", schema: { type: "integer", minimum: 0 }, description: "Under 5, eat free" },
           { name: "date", in: "query", schema: { type: "string", format: "date" }, description: "Event date; decides whether the Weekday Special applies" },
-          { name: "zip", in: "query", schema: { type: "string", pattern: "^\\d{5}$" }, description: "Event ZIP for the exact travel fee" },
+          { name: "zip", in: "query", schema: { type: "string", pattern: "^\\d{5}$" }, description: "Event ZIP for a travel estimate. If travel.drivingMiles is null, confirm the fee with the team even when the response shows zero." },
         ],
         responses: {
-          "200": { description: `Price breakdown in USD. \`customQuote: true\` for parties of ${PARTY_SIZE_CUSTOM_FROM}+.`, content: { "application/json": { schema: { type: "object" } } } },
+          "200": { description: `Price breakdown in USD. \`customQuote: true\` instead of a price for ${PARTY_SIZE_CUSTOM_FROM}+ adults and children ages 5–12 combined. Without a date, the weekday rate is illustrative.`, content: { "application/json": { schema: { type: "object" } } } },
           "400": { description: "Invalid input", content: { "application/json": { schema: err } } },
           "429": { description: "Too many requests" },
         },
@@ -72,9 +72,9 @@ const spec = {
     "/api/agent/quote-request": {
       post: {
         operationId: "requestQuote",
-        summary: "Send the customer their exact quote and a deposit link",
+        summary: "Request a quote with the customer’s permission",
         description:
-          "Only call this when the customer asked you to and agreed to be contacted. We text and email them the exact price and a secure deposit link, and we follow up by text. Limited to 2 requests per phone number per hour.",
+          "Only call this when the customer asked you to and agreed to be contacted. A quote request does not reserve the date. Check the response before reporting delivery. Large parties require a custom quote. Limited to 2 requests per phone number per hour.",
         requestBody: {
           required: true,
           content: {
@@ -102,7 +102,7 @@ const spec = {
         },
         responses: {
           "200": {
-            description: "Sent to the customer.",
+            description: "Request accepted. Check textedToCustomer and emailedToCustomer separately.",
             content: {
               "application/json": {
                 schema: {

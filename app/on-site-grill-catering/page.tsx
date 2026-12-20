@@ -68,7 +68,7 @@ const faqs = [
   {
     question: "How much does on-site grill catering cost?",
     answer:
-      "$59.90 per adult, $29.90 per child 5–12, kids under 5 eat free, with a $599 event minimum. Monday–Thursday parties get the Weekday Special at any size: $54.90 per adult plus a free appetizer of your choice (gyoza, edamame or spring rolls). See your price range with no sign-up; the exact total comes by text.",
+      "$59.90 per adult, $29.90 per child 5–12, kids under 5 eat free, with a $599 event minimum. Monday–Thursday parties get the Weekday Special at any size: $54.90 per adult plus a free appetizer of your choice (gyoza, edamame or spring rolls). Holiday periods are excluded. See your price range with no sign-up; the exact total comes by text.",
   },
   {
     question: "What do you need at the party?",
