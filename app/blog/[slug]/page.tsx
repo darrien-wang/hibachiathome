@@ -1,13 +1,14 @@
 import Image from "next/image"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { blogPosts } from "@/config/blog-posts"
+import { getBlogPost, getBlogPosts } from "@/lib/blog"
+import GuestAnswer from "./guest-answer"
 import { ArrowLeft, Calendar, Clock, Tag } from "lucide-react"
 import { JsonLd, BUSINESS_ID } from "@/components/structured-data"
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const post = blogPosts.find((post) => post.slug === slug)
+  const post = getBlogPost(slug)
 
   if (!post) {
     return {
@@ -16,25 +17,36 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     }
   }
 
+  if (!("sections" in post)) {
+    return { title: `${post.title} | Hibachi Catering Blog`, description: post.excerpt }
+  }
+  const canonical = `https://www.realhibachi.com/blog/${post.slug}`
   return {
-    title: `${post.title} | Hibachi Catering Blog`,
+    title: post.title,
     description: post.excerpt,
+    alternates: { canonical },
+    openGraph: {
+      type: "article", title: post.title, url: canonical, description: post.excerpt,
+      publishedTime: new Date(post.date).toISOString(), images: [post.coverImage],
+    },
+    twitter: { card: "summary_large_image", title: post.title, description: post.excerpt, images: [post.coverImage] },
   }
 }
 
 export async function generateStaticParams() {
-  return blogPosts.map((post) => ({
+  return getBlogPosts().map((post) => ({
     slug: post.slug,
   }))
 }
 
 export default async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const post = blogPosts.find((post) => post.slug === slug)
+  const post = getBlogPost(slug)
 
   if (!post) {
     notFound()
   }
+  if ("sections" in post) return <GuestAnswer guide={post} />
 
   const blogPostingJsonLd = {
     "@context": "https://schema.org",

@@ -109,6 +109,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let blogPostsSitemap: MetadataRoute.Sitemap = []
   try {
     const blogPosts = await getBlogPosts()
+    const index = staticPages.find((page) => page.url === `${BASE_URL}/blog`)
+    if (index && blogPosts.length) {
+      index.lastModified = new Date(Math.max(...blogPosts.map((post) => Date.parse(post.date)))).toISOString()
+    }
     blogPostsSitemap = blogPosts.map((post) => ({
       url: `${BASE_URL}/blog/${post.slug}`,
       lastModified: new Date(post.date).toISOString(),

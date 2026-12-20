@@ -1,23 +1,35 @@
 import Link from "next/link"
 import Image from "next/image"
 import { blogPosts } from "@/config/blog-posts"
+import { guestGuides, guideTopics } from "@/config/guest-guides"
+import GuestQuestions from "./guest-questions"
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card"
 
 export const metadata = {
-  title: "Blog | Hibachi Catering",
-  description: "Read our latest articles about hibachi cooking, catering tips, and Japanese cuisine.",
+  title: "Hibachi at Home Questions & Party Guides",
+  description: "Get quick answers about Real Hibachi pricing, kids’ portions, protein upgrades, rentals, guest counts and what to expect on party day in Southern California.",
+  alternates: { canonical: "https://www.realhibachi.com/blog" },
 }
+
+const topics = guideTopics.map(category => ({
+  category,
+  items: guestGuides.filter(guide => guide.category === category).map(({ title, slug, excerpt, sections }) => ({
+    title, slug,
+    terms: [title, slug, excerpt, ...sections.flatMap(s => [s.heading, s.text])].join(" "),
+  })),
+}))
 
 export default function BlogPage() {
   return (
-    <div className="blog-page-safe container mx-auto px-4 py-12">
-      <div className="text-center mb-16">
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl mb-4">Hibachi Blog</h1>
-        <p className="text-xl text-gray-500 max-w-3xl mx-auto">
-          Discover tips, recipes, and insights about hibachi cooking and Japanese cuisine
-        </p>
-      </div>
+    <div className="blog-page-safe mx-auto max-w-6xl px-4 pb-20 text-ink sm:px-8">
+      <header className="pt-5 text-center">
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-flame-700">Real Hibachi · Southern California</p>
+        <h1 className="mt-3 font-serif text-4xl font-extrabold tracking-tight sm:text-5xl">Planning a hibachi party?</h1>
+        <p className="mt-3 text-lg text-clay-700">Quick answers about the food, the cost and getting ready for your chef.</p>
+      </header>
+      <GuestQuestions topics={topics} />
 
+      <h2 className="mb-6 mt-16 font-serif text-3xl font-extrabold">More guides and chef stories</h2>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
         {blogPosts.map((post) => (
           <Link key={post.id} href={`/blog/${post.slug}`} className="group">

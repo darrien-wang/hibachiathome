@@ -3131,6 +3131,12 @@
   - `harness/verification/2026-03-26-contact-form-payload-cleanup/contact-message-cleanup.exit`
   - `harness/verification/2026-03-26-contact-form-payload-cleanup/contact-email-message-cleanup-summary.json`
 
+## 2026-12-20 - BLOG-GUEST-QUESTIONS-001
+
+Added thirteen short answers to the existing blog and retained the seven stories. The public index filters the guide text locally. Each guide is rendered in full at its own URL with a specific booking, menu or planning link. Added the feature as passing after local verification. Existing feature states are unchanged.
+
+See [the verification record](verification/2026-12-20-desk-blog/results.md). Check the publication date and current rules again before release. Deployment requires separate approval.
+
 ## 2026-12-20 - COPY-CHEF-CLAIMS-001
 
 Removed blanket claims about who employs the chef and when a name will be supplied. Included the balance email draft, English and Spanish content, search metadata, and both generated AI text routes. Specific requests remain subject to availability. No dispatch, payment, pricing or message delivery logic changed.

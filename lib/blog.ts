@@ -1,19 +1,23 @@
-import { blogPosts } from "@/config/blog-posts"
+import { blogPosts as stories } from "@/config/blog-posts"
+import { guestGuides, type GuestGuide } from "@/config/guest-guides"
 import type { BlogPost } from "@/types/blog"
 
-export function getBlogPosts(): BlogPost[] {
+type Article = BlogPost | GuestGuide
+const blogPosts: Article[] = [...guestGuides, ...stories]
+
+export function getBlogPosts(): Article[] {
   return blogPosts
 }
 
-export function getBlogPost(slug: string): BlogPost | undefined {
+export function getBlogPost(slug: string): Article | undefined {
   return blogPosts.find((post) => post.slug === slug)
 }
 
-export function getRelatedPosts(currentSlug: string, limit = 3): BlogPost[] {
+export function getRelatedPosts(currentSlug: string, limit = 3): Article[] {
   return blogPosts.filter((post) => post.slug !== currentSlug).slice(0, limit)
 }
 
-export function getBlogPostsByCategory(category: string): BlogPost[] {
+export function getBlogPostsByCategory(category: string): Article[] {
   return blogPosts.filter((post) => post.category === category)
 }
 

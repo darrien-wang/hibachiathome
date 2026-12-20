@@ -1334,6 +1334,18 @@
     "passes": true
   },
   {
+    "id": "BLOG-GUEST-QUESTIONS-001",
+    "priority": "P1",
+    "category": "functional",
+    "description": "Guests can find direct, searchable answers about food, event pricing, reservations and party logistics.",
+    "steps": [
+      "Check the blog index with scripts disabled. Follow each short guide and keep all existing story links.",
+      "Check the rendered question, lead, sections, related article, destination, canonical URL, structured data and sitemap entry.",
+      "Try asking how many tables are needed for 12 guests. Exclude matches on vegetables or a price of $120. Clear the filter and check the mobile layout."
+    ],
+    "passes": true
+  },
+  {
     "id": "COPY-CHEF-CLAIMS-001",
     "priority": "P1",
     "category": "functional",
