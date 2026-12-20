@@ -73,7 +73,7 @@ const faqs = [
   {
     question: "What about dietary restrictions across a big guest list?",
     answer:
-      "Standard at every event: vegetarian and vegan guests get tofu and extra vegetables at the same per-person rate, gluten-free guests can bring preferred sauces and we cook on a separate station, and we review allergy labels with you before the date. Collect your guests' needs and we plan the grill around them.",
+      "Standard at every event: vegetarian and vegan guests get tofu and extra vegetables at the same per-person rate, gluten-free plates are cooked first and seasoned with salt and gluten-free soy sauce, and we review allergy labels with you before the date. Collect your guests' needs and we plan the grill around them.",
   },
   {
     question: "Can I hire someone to grill at my party instead of ordering BBQ trays?",
