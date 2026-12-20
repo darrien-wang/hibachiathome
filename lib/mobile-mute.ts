@@ -4,31 +4,44 @@ import { phoneDigits10 } from "@/lib/staff-phones"
 
 // 不再提醒 (owner 2026-12-19): a third button on the App's reminders, next to 稍后 15 分钟. The snooze is the
 // App's own business - it remembers the time on the phone and asks nobody. This one, for a 客服没回 item
-// (the safety net in lib/owner-asks.ts), is the same 「不用回」 the desk marks:
-//   - someone's messages on a lead: `desk ack <leadId>` (PATCH /api/admin/leads, ack_replies) - acked_until
-//     moves to now, so the desk's inbox and the phone both count what came in up to now as handled, and the
-//     next message rings again;
-//   - a chef's text: `desk ack <his number>` (POST /api/admin/chefs, ack_text) - chef:ack:<number>.
+// (the safety net in lib/owner-asks.ts), is the desk's 「不用回」 watermark:
+//   - someone's messages on a lead: leads.acked_until, the one `desk ack <leadId>` moves (PATCH
+//     /api/admin/leads, ack_replies);
+//   - a chef's text: chef:ack:<number>, as `desk ack <his number>` marks it (POST /api/admin/chefs, ack_text).
 // A 需要你回复 ask is not marked here: only the App rings for it, so the App mutes it on the phone and the
 // desk keeps the question open until the owner answers in chat (`desk ask --done`). Anything the workbench
 // has no 「不用回」 for (a held order change, a number with no lead at all) is muted on the phone only too.
 //
-// Only what is still open is marked. The event is looked up again by its key in a fresh inbox: when the
-// customer has written since the phone last looked, the key has moved on and nothing is written, so a
-// message the owner has not seen is never swept under the watermark.
+// The watermark goes to the reminder's own message, never to the moment of the tap (2026-12-20, Codex
+// DESK-03). `desk ack` may say "up to now" because the person typing it has just read the whole thread; the
+// phone has only seen one reminder, maybe 49 minutes old. A lead has one reminder per kind - its new
+// inquiry, a call, an email, a text - each with its own key, so a tap on the old inquiry found its key
+// still valid while a text sat in the 2-minute grace window, and "up to now" swept that text under. So:
+//   - the event is looked up again by its key in a fresh inbox; gone (answered, marked, moved on) = no write;
+//   - the mark is that event's own time (`at`): its message is handled, everything after it still rings;
+//   - a mark only ever moves forward: a late or interleaved tap on an older reminder never pulls back a
+//     newer one (raiseAckedUntil / raiseChefMark).
 
+/** What the desk's ack_replies files on the timeline (app/api/admin/leads/route.ts): "up to now". */
 export const ACK_NOTE = "标记「不用回」：到此为止的消息都不需要回复（新消息会重新提醒）"
-const APP_NOTE = `${ACK_NOTE}（手机上点的「不再提醒」）`
+
+/** The phone's note says both times: which message it is handled up to, and when the tap was. */
+export function appNote(markAt: string, tappedAt: string): string {
+  return `标记「不用回」：处理到 ${pacific(markAt)} 那条为止（手机上 ${pacific(tappedAt)} 点的「不再提醒」；之后来的消息照常提醒）`
+}
+
+const pacific = (iso: string) =>
+  new Date(Date.parse(iso)).toLocaleString("zh-CN", { timeZone: "America/Los_Angeles", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })
 
 /** Kinds that are someone's messages on a lead: their 「不用回」 is the lead's acked_until (lib/lead-hold.ts loadQuiet, lib/inbox.ts, lib/reply-audit.ts). */
 const LEAD_KINDS = new Set<InboxEvent["kind"]>(["lead", "call", "sms", "email", "form", "audit"])
 
 export type MuteResult =
-  /** acked_until set on this lead, as `desk ack <leadId>` sets it */
+  /** acked_until on this lead moved up to the reminder's own message (the desk's 「不用回」 watermark) */
   | { ok: true; done: "lead"; leadId: string; ackedUntil: string }
-  /** this chef's texts up to now are handled, as `desk ack <his number>` marks them */
+  /** this chef's texts up to the reminder's one are handled (chef:ack:<number>, as `desk ack <his number>` marks them) */
   | { ok: true; done: "chef"; ackedUntil: string }
-  /** not open any more (answered, marked, or something newer came in): nothing written */
+  /** not open any more (answered, marked this far already, or something newer came in): nothing written */
   | { ok: true; done: "gone" }
   /** nothing on the workbench to mark: the phone keeps it quiet by itself */
   | { ok: true; done: "phone_only" }
@@ -40,30 +53,72 @@ export async function muteMobileEvent(supabase: SupabaseClient, key: string, act
   const { events } = await computeInbox(supabase, now, { noCache: true })
   const e = events.find((x) => x.key === key)
   if (!e) return { ok: true, done: "gone" }
-  const at = new Date(now).toISOString()
+  const mark = markOf(e.at)
+  if (!mark) return { ok: true, done: "phone_only" }
 
   if (e.kind === "chef") {
     const digits = phoneDigits10(e.phone)
     if (!digits) return { ok: true, done: "phone_only" }
-    const { error } = await supabase.from("lead_watch_notified").upsert({ key: `chef:ack:${digits}`, kind: "chef", notified_at: at }, { onConflict: "key" })
-    if (error) throw new Error(error.message)
-    return { ok: true, done: "chef", ackedUntil: at }
+    if (!(await raiseChefMark(supabase, digits, mark))) return { ok: true, done: "gone" }
+    return { ok: true, done: "chef", ackedUntil: mark }
   }
 
   if (!LEAD_KINDS.has(e.kind)) return { ok: true, done: "phone_only" }
   // A text from a number whose lead is older than the inbox's 90-day name lookup: the desk's card finds it by number.
   const leadId = e.leadId ?? (await liveLeadOn(supabase, e.phone))
   if (!leadId) return { ok: true, done: "phone_only" }
-  const { error } = await supabase.from("leads").update({ acked_until: at, updated_at: at }).eq("id", leadId)
-  if (error) throw new Error(error.message)
-  // The timeline note ack_replies files, saying where it came from.
+  if (!(await raiseAckedUntil(supabase, leadId, mark, now))) return { ok: true, done: "gone" }
+  const tappedAt = new Date(now).toISOString()
+  // The timeline note, telling the tap apart from how far it marked.
   await supabase.from("lead_touchpoints").insert({
     lead_id: leadId,
     touchpoint_type: "agent_note",
     touchpoint_source: "admin_dashboard",
-    raw_payload_json: { note: APP_NOTE, actor, via: "app" },
+    raw_payload_json: { note: appNote(mark, tappedAt), actor, via: "app", acked_until: mark, tapped_at: tappedAt, event_kind: e.kind },
   })
-  return { ok: true, done: "lead", leadId, ackedUntil: at }
+  return { ok: true, done: "lead", leadId, ackedUntil: mark }
+}
+
+/**
+ * The event's own time as the watermark. An ISO time is kept as written: the database's microseconds
+ * (a lead's created_at) must not round down below the row they belong to.
+ */
+function markOf(at: string): string | null {
+  const ms = Date.parse(at)
+  if (!Number.isFinite(ms)) return null
+  return /^\d{4}-\d{2}-\d{2}T/.test(at) ? at : new Date(ms).toISOString()
+}
+
+/**
+ * Move a lead's acked_until up to `mark`, never back. Compare-and-set on the value read, so two taps
+ * landing together cannot pull a newer mark back either; false = it already reached that far.
+ */
+export async function raiseAckedUntil(supabase: SupabaseClient, leadId: string, mark: string, now = Date.now()): Promise<boolean> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data: row, error: readError } = await supabase.from("leads").select("id, acked_until").eq("id", leadId).maybeSingle()
+    if (readError) throw new Error(readError.message)
+    if (!row) return false
+    const current = (row as { acked_until: string | null }).acked_until
+    if (current && Date.parse(current) >= Date.parse(mark)) return false
+    const base = supabase.from("leads").update({ acked_until: mark, updated_at: new Date(now).toISOString() }).eq("id", leadId)
+    const guarded = current ? base.eq("acked_until", current) : base.is("acked_until", null)
+    const { data: moved, error } = await guarded.select("id")
+    if (error) throw new Error(error.message)
+    if ((moved ?? []).length) return true
+  }
+  return false
+}
+
+/** The same for a chef's chef:ack:<number> mark: forward only. */
+async function raiseChefMark(supabase: SupabaseClient, digits: string, mark: string): Promise<boolean> {
+  const key = `chef:ack:${digits}`
+  const { data: row, error: readError } = await supabase.from("lead_watch_notified").select("key, notified_at").eq("key", key).maybeSingle()
+  if (readError) throw new Error(readError.message)
+  const current = (row as { notified_at: string | null } | null)?.notified_at ?? null
+  if (current && Date.parse(current) >= Date.parse(mark)) return false
+  const { error } = await supabase.from("lead_watch_notified").upsert({ key, kind: "chef", notified_at: mark }, { onConflict: "key" })
+  if (error) throw new Error(error.message)
+  return true
 }
 
 /** The live lead on a number, any age: the one a merged row went into wins over the hidden row (lib/inbox.ts leadPerPhone). */

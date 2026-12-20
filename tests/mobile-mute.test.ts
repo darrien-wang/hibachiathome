@@ -5,7 +5,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { computeInbox } from "../lib/inbox"
-import { ACK_NOTE, muteMobileEvent } from "../lib/mobile-mute"
+import { appNote, muteMobileEvent, raiseAckedUntil } from "../lib/mobile-mute"
 import type { TwilioMessage } from "../lib/sms-thread"
 import { fakeSupabase, type Row } from "./fixtures/fake-supabase"
 
@@ -85,17 +85,21 @@ test("不再提醒 · a customer's text: the lead gets the desk's 「不用回�
   assert.equal(sms.kind, "sms")
   assert.equal(sms.leadId, LEAD_ID)
 
-  assert.deepEqual(await s.mute(sms.key), { ok: true, done: "lead", leadId: LEAD_ID, ackedUntil: iso(NOW) })
-  // What `desk ack <leadId>` writes (PATCH /api/admin/leads, ack_replies): the watermark, and the note on the timeline.
+  // The mark is the reminder's own message, not the moment of the tap (Codex DESK-03, 2026-12-20).
+  assert.equal(sms.at, iso(NOW - 45 * MIN))
+  assert.deepEqual(await s.mute(sms.key), { ok: true, done: "lead", leadId: LEAD_ID, ackedUntil: sms.at })
+  // The desk's watermark (acked_until, what `desk ack <leadId>` moves), and a note on the timeline.
   assert.deepEqual(s.db.writes.map((x) => [x.table, x.op]), [["leads", "update"], ["lead_touchpoints", "insert"]])
-  assert.deepEqual(s.db.writes[0].values, { acked_until: iso(NOW), updated_at: iso(NOW) })
+  assert.deepEqual(s.db.writes[0].values, { acked_until: sms.at, updated_at: iso(NOW) })
   assert.deepEqual(s.db.writes[0].rows.map((r) => r.id), [LEAD_ID])
   const note = s.db.writes[1].values as Row
   assert.equal(note.lead_id, LEAD_ID)
   assert.equal(note.touchpoint_type, "agent_note")
   const payload = note.raw_payload_json as Row
-  assert.ok(String(payload.note).startsWith(ACK_NOTE), String(payload.note))
-  assert.equal(payload.actor, "owner")
+  // The note tells the tap apart from how far it marked.
+  assert.equal(payload.note, appNote(sms.at, iso(NOW)))
+  assert.match(String(payload.note), /处理到 .+ 那条为止（手机上 .+ 点的「不再提醒」/)
+  assert.deepEqual([payload.actor, payload.via, payload.acked_until, payload.tapped_at, payload.event_kind], ["owner", "app", sms.at, iso(NOW), "sms"])
 
   assert.deepEqual(await s.events(NOW + MIN), [], "handled for the desk and the phone alike")
   w.inbound = [...(w.inbound ?? []), inb(CUSTOMER, NOW + 5 * MIN, "Also, can we add two guests?")]
@@ -107,10 +111,13 @@ test("不再提醒 · a customer's text: the lead gets the desk's 「不用回�
 })
 
 test("不再提醒 · a new lead nobody answered in 30 minutes: marked the same way, off the list", async () => {
-  const s = setup({ tables: { leads: [lead({ status: "new", created_at: iso(NOW - 40 * MIN), lead_source: "landing_inline", guest_count: 12 })] } })
+  // created_at as the database writes it, microseconds and all: the mark keeps them, so it never rounds below the row.
+  const created = "2030-11-13T19:20:00.123456+00:00"
+  assert.equal(Date.parse(created), NOW - 40 * MIN + 123)
+  const s = setup({ tables: { leads: [lead({ status: "new", created_at: created, lead_source: "landing_inline", guest_count: 12 })] } })
   const [fresh] = await s.events()
   assert.deepEqual([fresh.kind, fresh.key], ["lead", `lead:${LEAD_ID}`])
-  assert.deepEqual(await s.mute(fresh.key), { ok: true, done: "lead", leadId: LEAD_ID, ackedUntil: iso(NOW) })
+  assert.deepEqual(await s.mute(fresh.key), { ok: true, done: "lead", leadId: LEAD_ID, ackedUntil: created })
   assert.deepEqual(await s.events(NOW + MIN), [])
 })
 
@@ -137,7 +144,7 @@ test("不再提醒 · a text whose lead is older than the inbox's 90-day lookup:
   const s = setup({ inbound: [inb(CUSTOMER, NOW - 45 * MIN, "Booking again for March")], tables: { leads: [lead({ created_at: iso(NOW - 200 * 24 * H) })] } })
   const [sms] = await s.events()
   assert.equal(sms.leadId, null)
-  assert.deepEqual(await s.mute(sms.key), { ok: true, done: "lead", leadId: LEAD_ID, ackedUntil: iso(NOW) })
+  assert.deepEqual(await s.mute(sms.key), { ok: true, done: "lead", leadId: LEAD_ID, ackedUntil: sms.at })
   assert.deepEqual(await s.events(NOW + MIN), [])
 })
 
@@ -145,9 +152,9 @@ test("不再提醒 · a chef's text: his 「不用回」 mark, as `desk ack <his
   const s = setup({ inbound: [inb(CHEF_PHONE, NOW - 40 * MIN, "备料单打不开，再发一次")] })
   const [chef] = await s.events()
   assert.equal(chef.kind, "chef")
-  assert.deepEqual(await s.mute(chef.key), { ok: true, done: "chef", ackedUntil: iso(NOW) })
+  assert.deepEqual(await s.mute(chef.key), { ok: true, done: "chef", ackedUntil: chef.at })
   assert.deepEqual(s.db.writes.map((x) => [x.table, x.op, x.values]), [
-    ["lead_watch_notified", "upsert", { key: `chef:ack:${CHEF_PHONE.slice(-10)}`, kind: "chef", notified_at: iso(NOW) }],
+    ["lead_watch_notified", "upsert", { key: `chef:ack:${CHEF_PHONE.slice(-10)}`, kind: "chef", notified_at: chef.at }],
   ])
   assert.deepEqual(await s.events(NOW + MIN), [])
 })
@@ -170,4 +177,87 @@ test("不再提醒 · no 「不用回」 on the workbench (a number with no lead
   const ask = setup({})
   assert.deepEqual(await ask.mute("owner_ask:00000000-0000-4000-8000-0000000000e1"), { ok: true, done: "phone_only" })
   assert.deepEqual(ask.db.writes, [])
+})
+
+// ---- Codex DESK-03 (2026-12-20): the tap marks the reminder's own message, never "everything up to now" ----
+
+const mail = (type: "email_inbound" | "email_outbound", at: number): Row => ({
+  id: `tp-${type}-${at}`,
+  lead_id: LEAD_ID,
+  touchpoint_type: type,
+  occurred_at: iso(at),
+  created_at: iso(at),
+  raw_payload_json: { subject: "Re: Your hibachi quote", snippet: "Re: Your hibachi quote" },
+})
+
+// One lead has a reminder per kind, each with its own key. A tap on an old one (a new inquiry, a call, an
+// email, 49 minutes old) while a text came in 1, 6 or 33 minutes ago - the first still inside the 2-minute
+// grace, so the phone has not even seen it - must leave that text ringing. Before the fix all nine vanished.
+for (const kind of ["lead", "call", "email"] as const) {
+  for (const gap of [1, 6, 33]) {
+    test(`不再提醒 · an old ${kind} reminder tapped while a text came in ${gap} min ago: the text stays open`, async () => {
+      const OLD = NOW - 49 * MIN
+      const tables: Record<string, Row[]> =
+        kind === "email"
+          ? { leads: [lead()], lead_touchpoints: [mail("email_outbound", NOW - 70 * MIN), mail("email_inbound", OLD)] }
+          : { leads: [lead({ status: "new", created_at: iso(OLD), lead_source: kind === "call" ? "phone_inbound" : "landing_inline", guest_count: 12 })] }
+      const s = setup({ tables, inbound: [inb(CUSTOMER, NOW - gap * MIN, "Also, can we do 6 pm instead?")] })
+      const old = (await s.events()).find((e) => e.kind === kind)
+      assert.ok(old, `the ${kind} reminder is up`)
+      assert.deepEqual(await s.mute(old.key), { ok: true, done: "lead", leadId: LEAD_ID, ackedUntil: old.at })
+      const later = await s.events(NOW + 5 * MIN)
+      assert.ok(!later.some((e) => e.key === old.key), "the tapped reminder is handled")
+      assert.equal(later.find((e) => e.kind === "sms")?.body, "Also, can we do 6 pm instead?", `${kind} + ${gap} min: the newer text still rings`)
+    })
+  }
+}
+
+test("不再提醒 · an old text tapped after an email came in: the email stays open", async () => {
+  const s = setup({ inbound: [inb(CUSTOMER, NOW - 49 * MIN, "Do you bring the propane?")], tables: { lead_touchpoints: [mail("email_outbound", NOW - 70 * MIN), mail("email_inbound", NOW - 3 * MIN)] } })
+  const sms = (await s.events()).find((e) => e.kind === "sms")
+  assert.ok(sms)
+  assert.deepEqual(await s.mute(sms.key), { ok: true, done: "lead", leadId: LEAD_ID, ackedUntil: sms.at })
+  const later = await s.events(NOW + 5 * MIN)
+  assert.ok(!later.some((e) => e.kind === "sms"), "the tapped text is handled")
+  assert.ok(later.some((e) => e.kind === "email"), "the newer email still rings")
+})
+
+test("不再提醒 · taps out of order: a late tap on an older reminder never pulls a newer mark back", async () => {
+  const s = setup({ inbound: [inb(CUSTOMER, NOW - 20 * MIN, "Can we add two guests?")], tables: { leads: [lead({ status: "new", created_at: iso(NOW - 49 * MIN), lead_source: "phone_inbound" })] } })
+  const before = await s.events()
+  const call = before.find((e) => e.kind === "call")
+  const sms = before.find((e) => e.kind === "sms")
+  assert.ok(call && sms)
+  assert.deepEqual(await s.mute(sms.key), { ok: true, done: "lead", leadId: LEAD_ID, ackedUntil: sms.at })
+  assert.deepEqual(await s.mute(call.key, NOW + MIN), { ok: true, done: "gone" })
+  assert.equal(s.db.tables.leads[0].acked_until, sms.at)
+  assert.equal(s.db.writes.filter((x) => x.table === "leads").length, 1)
+})
+
+test("不再提醒 · the mark only moves forward, also when two taps land together", async () => {
+  const plain = fakeSupabase({ leads: [lead({ acked_until: iso(NOW - 10 * MIN) })] })
+  assert.equal(await raiseAckedUntil(plain as never, LEAD_ID, iso(NOW - 30 * MIN), NOW), false)
+  assert.deepEqual(plain.writes, [])
+  assert.equal(await raiseAckedUntil(plain as never, LEAD_ID, iso(NOW - 5 * MIN), NOW), true)
+  assert.equal(plain.tables.leads[0].acked_until, iso(NOW - 5 * MIN))
+
+  // Another tap's newer mark lands between our read and our write: the compare-and-set misses, we read
+  // again, see it reached further than ours, and leave it.
+  const db = fakeSupabase({ leads: [lead({ acked_until: iso(NOW - 60 * MIN) })] })
+  const from = db.from.bind(db)
+  let raced = false
+  ;(db as { from: (table: string) => unknown }).from = (table: string) => {
+    const q = from(table) as Record<string, unknown> & { update: (v: unknown) => unknown }
+    if (table !== "leads" || raced) return q
+    const update = q.update
+    q.update = (v: unknown) => {
+      raced = true
+      db.tables.leads[0].acked_until = iso(NOW - 10 * MIN)
+      return update(v)
+    }
+    return q
+  }
+  assert.equal(await raiseAckedUntil(db as never, LEAD_ID, iso(NOW - 30 * MIN), NOW), false)
+  assert.equal(db.tables.leads[0].acked_until, iso(NOW - 10 * MIN))
+  assert.deepEqual(db.writes.map((x) => [x.table, x.op, x.rows.length]), [["leads", "update", 0]])
 })
