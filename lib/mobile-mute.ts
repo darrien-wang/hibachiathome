@@ -109,16 +109,31 @@ export async function raiseAckedUntil(supabase: SupabaseClient, leadId: string, 
   return false
 }
 
-/** The same for a chef's chef:ack:<number> mark: forward only. */
-async function raiseChefMark(supabase: SupabaseClient, digits: string, mark: string): Promise<boolean> {
+/**
+ * The same for a chef's chef:ack:<number> mark: forward only, and compare-and-set too. A row that is there
+ * is moved only from the value read; a first mark is inserted only if nobody inserted one meanwhile (a
+ * unique-key clash is read again, never overwritten). False = it already reached that far.
+ */
+export async function raiseChefMark(supabase: SupabaseClient, digits: string, mark: string): Promise<boolean> {
   const key = `chef:ack:${digits}`
-  const { data: row, error: readError } = await supabase.from("lead_watch_notified").select("key, notified_at").eq("key", key).maybeSingle()
-  if (readError) throw new Error(readError.message)
-  const current = (row as { notified_at: string | null } | null)?.notified_at ?? null
-  if (current && Date.parse(current) >= Date.parse(mark)) return false
-  const { error } = await supabase.from("lead_watch_notified").upsert({ key, kind: "chef", notified_at: mark }, { onConflict: "key" })
-  if (error) throw new Error(error.message)
-  return true
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data: row, error: readError } = await supabase.from("lead_watch_notified").select("key, notified_at").eq("key", key).maybeSingle()
+    if (readError) throw new Error(readError.message)
+    const current = (row as { notified_at: string | null } | null)?.notified_at ?? null
+    if (current && Date.parse(current) >= Date.parse(mark)) return false
+    if (!row) {
+      const { error } = await supabase.from("lead_watch_notified").insert({ key, kind: "chef", notified_at: mark })
+      if (!error) return true
+      if ((error as { code?: string }).code !== "23505") throw new Error(error.message)
+      continue
+    }
+    const base = supabase.from("lead_watch_notified").update({ notified_at: mark }).eq("key", key)
+    const guarded = current ? base.eq("notified_at", current) : base.is("notified_at", null)
+    const { data: moved, error } = await guarded.select("key")
+    if (error) throw new Error(error.message)
+    if ((moved ?? []).length) return true
+  }
+  return false
 }
 
 /** The live lead on a number, any age: the one a merged row went into wins over the hidden row (lib/inbox.ts leadPerPhone). */

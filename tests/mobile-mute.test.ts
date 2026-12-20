@@ -5,7 +5,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { computeInbox } from "../lib/inbox"
-import { appNote, muteMobileEvent, raiseAckedUntil } from "../lib/mobile-mute"
+import { appNote, muteMobileEvent, raiseAckedUntil, raiseChefMark } from "../lib/mobile-mute"
 import type { TwilioMessage } from "../lib/sms-thread"
 import { fakeSupabase, type Row } from "./fixtures/fake-supabase"
 
@@ -154,7 +154,7 @@ test("不再提醒 · a chef's text: his 「不用回」 mark, as `desk ack <his
   assert.equal(chef.kind, "chef")
   assert.deepEqual(await s.mute(chef.key), { ok: true, done: "chef", ackedUntil: chef.at })
   assert.deepEqual(s.db.writes.map((x) => [x.table, x.op, x.values]), [
-    ["lead_watch_notified", "upsert", { key: `chef:ack:${CHEF_PHONE.slice(-10)}`, kind: "chef", notified_at: chef.at }],
+    ["lead_watch_notified", "insert", { key: `chef:ack:${CHEF_PHONE.slice(-10)}`, kind: "chef", notified_at: chef.at }],
   ])
   assert.deepEqual(await s.events(NOW + MIN), [])
 })
@@ -260,4 +260,57 @@ test("不再提醒 · the mark only moves forward, also when two taps land toget
   assert.equal(await raiseAckedUntil(db as never, LEAD_ID, iso(NOW - 30 * MIN), NOW), false)
   assert.equal(db.tables.leads[0].acked_until, iso(NOW - 10 * MIN))
   assert.deepEqual(db.writes.map((x) => [x.table, x.op, x.rows.length]), [["leads", "update", 0]])
+})
+
+
+test("不再提醒 · a chef's mark only moves forward too, also when another write lands between read and write", async () => {
+  const KEY = `chef:ack:${CHEF_PHONE.slice(-10)}`
+  const DIGITS = CHEF_PHONE.slice(-10)
+  const mark = (at: number): Row => ({ key: KEY, kind: "chef", notified_at: iso(at) })
+
+  // In order: a newer mark stays, an older one moves up.
+  const plain = fakeSupabase({ lead_watch_notified: [mark(NOW - 6 * MIN)] })
+  assert.equal(await raiseChefMark(plain as never, DIGITS, iso(NOW - 40 * MIN)), false)
+  assert.deepEqual(plain.writes, [])
+  const older = fakeSupabase({ lead_watch_notified: [mark(NOW - 55 * MIN)] })
+  assert.equal(await raiseChefMark(older as never, DIGITS, iso(NOW - 40 * MIN)), true)
+  assert.equal(older.tables.lead_watch_notified[0].notified_at, iso(NOW - 40 * MIN))
+
+  // A row at 55 minutes; between our read and our update another tap marks 6 minutes: the update misses
+  // on the old value, we read again and leave the newer mark.
+  const db = fakeSupabase({ lead_watch_notified: [mark(NOW - 55 * MIN)] })
+  const from = db.from.bind(db)
+  let raced = false
+  ;(db as { from: (table: string) => unknown }).from = (table: string) => {
+    const q = from(table) as Record<string, unknown> & { update: (v: unknown) => unknown }
+    if (table !== "lead_watch_notified" || raced) return q
+    const update = q.update
+    q.update = (v: unknown) => {
+      raced = true
+      db.tables.lead_watch_notified[0].notified_at = iso(NOW - 6 * MIN)
+      return update(v)
+    }
+    return q
+  }
+  assert.equal(await raiseChefMark(db as never, DIGITS, iso(NOW - 40 * MIN)), false)
+  assert.equal(db.tables.lead_watch_notified[0].notified_at, iso(NOW - 6 * MIN))
+  assert.deepEqual(db.writes.map((x) => [x.op, x.rows.length]), [["update", 0]])
+
+  // No row yet; another tap inserts 6 minutes first: our insert clashes on the key (23505), we read again
+  // and leave it. (The fake has no unique keys, so the clash is played here.)
+  const empty = fakeSupabase({ lead_watch_notified: [] })
+  const from2 = empty.from.bind(empty)
+  let clashed = false
+  ;(empty as { from: (table: string) => unknown }).from = (table: string) => {
+    const q = from2(table) as Record<string, unknown>
+    if (table !== "lead_watch_notified" || clashed) return q
+    q.insert = () => {
+      clashed = true
+      empty.tables.lead_watch_notified.push(mark(NOW - 6 * MIN))
+      return { then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: null, error: { code: "23505", message: "duplicate key value violates unique constraint" } }).then(ok) }
+    }
+    return q
+  }
+  assert.equal(await raiseChefMark(empty as never, DIGITS, iso(NOW - 40 * MIN)), false)
+  assert.deepEqual(empty.tables.lead_watch_notified.map((r) => r.notified_at), [iso(NOW - 6 * MIN)])
 })
