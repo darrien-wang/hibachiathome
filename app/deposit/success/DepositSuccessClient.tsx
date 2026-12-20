@@ -445,11 +445,9 @@ export default function DepositSuccessClient({
           </p>
           <div className="mt-6 rounded-[28px] bg-cream px-5 py-4 text-left text-sm text-ink">
             <p className="font-semibold">What happens next</p>
-            <ul className="mt-2 space-y-1.5 text-clay-700">
-              <li>We text you to confirm your chef by name.</li>
-              <li>Pick proteins and party details whenever you like — the link below works on your phone.</li>
-              <li>Two days before the party we text once more to confirm, then your chef shows up and cooks.</li>
-            </ul>
+            <p className="mt-2 text-clay-700">
+              Pick proteins and party details whenever you like — the link below works on your phone.
+            </p>
             <p className="mt-3 text-xs text-clay-600">
               {deposit > 0 ? LOCK_CHANGE_TERMS : legacyCardOnFileTerms}
             </p>

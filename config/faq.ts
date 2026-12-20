@@ -40,7 +40,7 @@ Payment: cash or card — the balance is paid on the day of your party.`,
   {
     question: "What if the chef doesn't show up?",
     answer:
-      "This is our show-up promise, in writing: your chef is confirmed by name before your event, and our chefs are our own team - not gig workers dispatched from an app. In the rare case we ever have to cancel, you hear it from us directly and get first priority to rebook.",
+      "If we have to cancel, we’ll contact you directly and give you first priority to rebook.",
   },
   {
     question: "How much food does each guest get?",

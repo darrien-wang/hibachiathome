@@ -39,7 +39,7 @@ Formas de pago: efectivo o tarjeta — el saldo se paga el día de tu fiesta.`,
   {
     question: "¿Qué pasa si el chef no llega?",
     answer:
-      "Esta es nuestra promesa de asistencia, por escrito: tu chef queda confirmado por nombre antes del evento, y nuestros chefs son parte de nuestro propio equipo — no repartidores de una app. En el raro caso de que tuviéramos que cancelar, te lo decimos nosotros directamente y te damos prioridad para reagendar.",
+      "Si tenemos que cancelar, te avisaremos directamente y tendrás prioridad para elegir otra fecha.",
   },
   {
     question: "¿Cuánta comida recibe cada invitado?",

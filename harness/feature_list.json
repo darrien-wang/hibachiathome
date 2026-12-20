@@ -1332,5 +1332,17 @@
       "Verify offline and online-preview UI states render correctly on homepage and preserve existing widget launcher behavior."
     ],
     "passes": true
+  },
+  {
+    "id": "COPY-CHEF-CLAIMS-001",
+    "priority": "P1",
+    "category": "functional",
+    "description": "Public booking copy omits both blanket chef staffing and advance name guarantees.",
+    "steps": [
+      "Check the English and Spanish landing pages, quote and success copy, and the workbench balance draft without sending it.",
+      "Check the private chef metadata, FAQ and Service JSON-LD, both translated FAQs, the AI page and both generated text routes.",
+      "Keep requests for a specific chef subject to availability. Leave individual written confirmations and cancellation terms intact."
+    ],
+    "passes": true
   }
 ]

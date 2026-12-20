@@ -12,7 +12,7 @@ const URL = `${BASE_URL}/private-hibachi-chef`
 export const metadata: Metadata = {
   title: "Private Hibachi Chef Los Angeles & SoCal | Hire a Teppanyaki Chef from $59.90",
   description:
-    "Hire a private hibachi chef for your home, backyard, or event in Los Angeles, Orange County, San Diego & all of Southern California. Live teppanyaki show, $59.90/adult, chef confirmed by name before your party.",
+    "Hire a private hibachi chef for your home, backyard, or event in Los Angeles, Orange County, San Diego & all of Southern California. Live teppanyaki show, $59.90/adult.",
   alternates: { canonical: URL },
   openGraph: {
     title: "Private Hibachi Chef Los Angeles & SoCal | Real Hibachi",
@@ -34,7 +34,7 @@ export const metadata: Metadata = {
 }
 
 const included = [
-  "A private hibachi chef from our own team — never a gig-app dispatch",
+  "A private hibachi chef",
   "Mobile teppanyaki grill, propane and fresh ingredients — all brought to you",
   "2 proteins per guest: chicken, steak, shrimp, salmon or tofu",
   "Garlic butter fried rice, vegetables & salad — refills free",
@@ -42,16 +42,6 @@ const included = [
 ]
 
 const chefPromises = [
-  {
-    title: "Confirmed by name before your party",
-    description:
-      "Two days before your party you know exactly which chef is coming. If anything ever changes on our side, you hear it from us first and get first priority to rebook.",
-  },
-  {
-    title: "Our own team, not an app",
-    description:
-      "Every private hibachi chef we send is part of our own SoCal crew — trained on the same menu, the same show, and the same cleanup standard. Nobody is dispatched from a marketplace.",
-  },
   {
     title: "A show calibrated to your table",
     description:
@@ -68,7 +58,7 @@ const faqs = [
   {
     question: "How do I hire a private hibachi chef?",
     answer:
-      "Get an instant quote online — date, guest count, and address show your price range; leave your mobile and email and the exact total comes by text. Your chef is confirmed by name before the event. No phone call is required.",
+      "Get an instant quote online — date, guest count, and address show your price range; leave your mobile and email and the exact total comes by text. No phone call is required.",
   },
   {
     question: "How much does a private hibachi chef cost?",
@@ -76,14 +66,9 @@ const faqs = [
       "$59.90 per adult, $29.90 per child 5–12, kids under 5 eat free, with a $599 event minimum — chef, grill, 2 proteins per guest, veggies, fried rice, salad and the show included. Monday–Thursday parties get the Weekday Special at any size: $54.90 per adult plus a free appetizer of your choice (gyoza, edamame or spring rolls). Gratuity (20–25%) is separate.",
   },
   {
-    question: "Who are your chefs?",
-    answer:
-      "Our chefs are our own employees — a local Southern California team trained in teppanyaki cooking and live entertainment. Because chefs aren't pulled from a gig marketplace, the person we confirm is the person who shows up.",
-  },
-  {
     question: "Can I request a specific chef?",
     answer:
-      "Yes — tell us when you book. Guests often re-book the chef from their last party by name. We'll confirm availability for your date, and either way your assigned chef is locked in and named before your party.",
+      "Yes. Tell us when you book. Requests are subject to availability.",
   },
   {
     question: "How many chefs does my party need?",
@@ -98,7 +83,7 @@ const faqs = [
   {
     question: "Can I cancel or reschedule my chef?",
     answer:
-      "Yes. Moving your date is free with at least 48 hours' notice. If you cancel, what you paid to lock the date isn't refunded, and cancelling inside 48 hours adds a $190 fee.",
+      "Yes. Moving your date is free with at least 48 hours' notice. If you cancel, what you paid to lock the date isn't refunded, and cancelling inside 48 hours adds a $190 fee. If we have to cancel, we’ll contact you directly and give you first priority to rebook.",
   },
 ]
 
@@ -113,7 +98,7 @@ export default function PrivateHibachiChefPage() {
     serviceType: "Private hibachi chef",
     provider: { "@id": BUSINESS_ID },
     description:
-      "Hire a private hibachi chef for your home, backyard, or event anywhere in Southern California — live teppanyaki cooking and entertainment by our own team.",
+      "Hire a private hibachi chef for your home, backyard, or event anywhere in Southern California — live teppanyaki cooking and entertainment.",
     areaServed: [
       { "@type": "AdministrativeArea", name: "Los Angeles County, CA" },
       { "@type": "AdministrativeArea", name: "Orange County, CA" },
@@ -193,13 +178,13 @@ export default function PrivateHibachiChefPage() {
         citySlug="private-hibachi-chef"
         source="private_hibachi_chef"
         smsHref={smsHref("Hi! I'd like a quote for a private hibachi chef.")}
-        kicker="Private hibachi chef · our own SoCal team"
+        kicker="Private hibachi chef · Southern California"
         title={
           <>
             Your Private Hibachi Chef in <GeoCityName fallback="LA & SoCal" />
           </>
         }
-        subhead="Live teppanyaki cooking, real fire and a performance at your own table — confirmed by name before your party."
+        subhead="Live teppanyaki cooking, real fire and a performance at your own table."
         reviews={reviews}
         included={included}
         hoods={topCities.map((c) => c.city)}
@@ -221,14 +206,9 @@ export default function PrivateHibachiChefPage() {
           {
             title: "Why hosts hire a private hibachi chef",
             body: (
-              <>
-                <p>
-                  Hire a private hibachi chef and dinner becomes the event: live teppanyaki cooking, real fire, and a performance at your own table — in your backyard, on your patio, or at your venue.
-                </p>
-                <p>
-                  Our chefs are our own Southern California team, confirmed by name before every party — never strangers dispatched from an app.
-                </p>
-              </>
+              <p>
+                Hire a private hibachi chef and dinner becomes the event: live teppanyaki cooking, real fire, and a performance at your own table — in your backyard, on your patio, or at your venue.
+              </p>
             ),
           },
         ]}
@@ -236,7 +216,7 @@ export default function PrivateHibachiChefPage() {
         faqs={faqs}
         faqHeading="Hiring a private hibachi chef — questions"
         ctaHeading="Meet your chef at the grill."
-        ctaBody="See your price range in 30 seconds; the exact quote and your party discount come by text. Your chef is confirmed by name before the party."
+        ctaBody="See your price range in 30 seconds; the exact quote and your party discount come by text."
         nearby={topCities.slice(0, 6).map((c) => ({ label: c.city, href: `/hibachi-at-home/${c.slug}` }))}
         nearbyLabel="Local pages"
       />

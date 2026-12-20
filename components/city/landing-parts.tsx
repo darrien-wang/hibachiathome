@@ -158,7 +158,7 @@ export function FinalCta({ heading, body, children }: { heading: ReactNode; body
       <div className="flex flex-col gap-3 rounded-[28px] bg-cocoa px-5 py-6 text-white lg:flex-row lg:items-center lg:gap-8 lg:px-12 lg:py-11">
         <div className="flex flex-1 flex-col gap-2">
           <h2 className="font-serif text-[28px] font-extrabold leading-[1.05] lg:text-4xl">{heading}</h2>
-          <p className="text-sm leading-relaxed text-white/80 lg:text-base">{body ?? "Your quote is ready above. One number, one text, and we confirm your chef."}</p>
+          <p className="text-sm leading-relaxed text-white/80 lg:text-base">{body ?? "Your quote is ready above."}</p>
         </div>
         <div className="flex flex-col items-center gap-2">
           <LandingCtaButton className="flex h-[50px] w-full items-center justify-center rounded-full bg-flame px-8 text-[15px] font-bold text-white transition hover:bg-flame-600 lg:h-14 lg:w-auto lg:text-[17px]" />

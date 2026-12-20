@@ -133,7 +133,6 @@ export function getAiFacts(now = new Date()): { summary: string; sections: FactS
     "Cooking is outdoors only: patio, backyard, balcony, deck, driveway or under a tent. Never indoors.",
     `Rain: the chef can cook under a covered patio or a 10x10 pop-up tent (the customer provides it; we don't). The date can be moved free with ${FREE_CHANGE_HOURS}+ hours notice; a cancellation does not get the deposit back, and inside ${FREE_CHANGE_HOURS} hours it adds a $${LOCK_LATE_CANCEL_FEE} fee.`,
     "Allergies: tell us in the quote request. We accommodate gluten-free, vegetarian and vegan guests, but we cannot promise a nut-free or sesame-free table (see the FAQ for details).",
-    "Real Hibachi's own chefs cook every party. It is not a marketplace or app.",
   ]
 
   const contact: string[] = [

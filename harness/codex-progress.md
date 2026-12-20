@@ -3130,3 +3130,9 @@
   - `harness/verification/2026-03-26-contact-form-payload-cleanup/contact-message-cleanup.log`
   - `harness/verification/2026-03-26-contact-form-payload-cleanup/contact-message-cleanup.exit`
   - `harness/verification/2026-03-26-contact-form-payload-cleanup/contact-email-message-cleanup-summary.json`
+
+## 2026-12-20 - COPY-CHEF-CLAIMS-001
+
+Removed blanket claims about who employs the chef and when a name will be supplied. Included the balance email draft, English and Spanish content, search metadata, and both generated AI text routes. Specific requests remain subject to availability. No dispatch, payment, pricing or message delivery logic changed.
+
+Local verification and limits are in [the copy review](verification/2026-12-20-chef-copy/results.md). Recheck public pages and cached AI text after release.

@@ -37,7 +37,7 @@ const FAQ = [
   },
   {
     q: "Cancellation policy",
-    a: "Move your date free with 48 hours' notice. If you cancel, what you paid to lock the date isn't refunded, and inside 48 hours a $190 fee applies. Your chef is confirmed by name before your party.",
+    a: "Move your date free with 48 hours' notice. If you cancel, what you paid to lock the date isn't refunded, and inside 48 hours a $190 fee applies.",
   },
 ] as const
 
@@ -162,7 +162,7 @@ export default function Home() {
               </Link>
             </div>
             <div className="flex flex-wrap gap-2 text-[12px] font-semibold lg:text-[13px]">
-              {["500+ parties", "Free to reschedule 48h+", "Our own chefs"].map((chip) => (
+              {["500+ parties", "Free to reschedule 48h+"].map((chip) => (
                 <span key={chip} className="rounded-full border border-white/35 px-3 py-1.5">
                   {chip}
                 </span>
@@ -341,7 +341,7 @@ export default function Home() {
           <div className="flex items-center gap-8 rounded-[32px] bg-cocoa px-12 py-11 text-white">
             <div className="flex flex-1 flex-col gap-2">
               <h2 className="font-serif text-4xl font-extrabold leading-[1.1]">Ready to create great memories?</h2>
-              <p className="text-base text-white/80">Price range in 30 seconds. Exact quote and your party discount by text. Chef confirmed by name before your party.</p>
+              <p className="text-base text-white/80">Price range in 30 seconds. Exact quote and your party discount by text.</p>
             </div>
             <QuoteCtaLink
               href="/quote?source=home_cta"

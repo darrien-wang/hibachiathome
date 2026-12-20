@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import Image from "next/image"
-import { Check, ChefHat, Play, ShieldCheck, Star } from "lucide-react"
+import { Check, Play, Star } from "lucide-react"
 import LazyVideo from "@/components/lazy-video"
 import CityQuoteCalculator from "@/components/city/city-quote-calculator"
 import { PROOF_MEDIA } from "@/config/proof-media"
@@ -13,8 +13,6 @@ import { reviewSourceLabel, type GoogleReview } from "@/config/reviews"
 
 const TRUST = [
   { icon: Check, text: "Free to reschedule 48h+" },
-  { icon: ChefHat, text: "Chef confirmed by name" },
-  { icon: ShieldCheck, text: "Our own chefs" },
 ] as const
 
 export default function CityLandingHero({

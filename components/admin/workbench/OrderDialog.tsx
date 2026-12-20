@@ -203,7 +203,7 @@ function buildEmail(o: OrderRow, t: EmailTemplate, s: WorkbenchSettings, bills: 
   if (t === "balance")
     return {
       subject: `You're confirmed - ${eventParts(o.event_start) ? `${md(eventParts(o.event_start)!.ymd)} ` : ""}hibachi party (${o.order_no ?? ""})`,
-      body: `${hi}\n\n${line}\n\n${bal > 0 ? balanceLine : "Your balance is settled - nothing more to pay."}\n\nYour chef will be confirmed by name before the party and arrives about 10 minutes before start time with the grill and fresh ingredients. See you soon!${sign}`,
+      body: `${hi}\n\n${line}\n\n${bal > 0 ? balanceLine : "Your balance is settled - nothing more to pay."}\n\nYour chef arrives about 10 minutes before start time with the grill and fresh ingredients. See you soon!${sign}`,
     }
   return {
     subject: `Thank you from ${s.business.brand}!`,
