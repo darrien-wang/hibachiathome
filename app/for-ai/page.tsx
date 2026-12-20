@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { SITE, getAiFacts, getFaqForAi } from "@/lib/ai-facts"
+import { SITE, cityGuides, getAiFacts, getFaqForAi } from "@/lib/ai-facts"
 
 // A page written for AI assistants and agents first (决策日志 D-0917-06):
 // who we are, what it costs, and how an agent can book for someone. Plain
@@ -12,7 +12,7 @@ export const revalidate = 3600
 export const metadata: Metadata = {
   title: "Real Hibachi for AI Assistants",
   description:
-    "Facts for AI assistants and agents: what Real Hibachi's private hibachi chef service includes, exact prices, service area in Southern California, and a booking API for agents.",
+    "Facts for AI assistants and agents: what Real Hibachi's private hibachi chef service includes, pricing, service area in Southern California, and a booking API for agents.",
   alternates: {
     canonical: `${SITE}/for-ai`,
     types: { "text/plain": `${SITE}/llms.txt`, "application/json": `${SITE}/openapi.json` },
@@ -68,6 +68,17 @@ export default function ForAiPage() {
             )}
           </section>
         ))}
+
+        <section id="city-guides" className="mt-12" aria-labelledby="city-heading">
+          <h2 id="city-heading" className="text-xl font-bold md:text-2xl">Local hibachi guides</h2>
+          <ul className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3">
+            {cityGuides.map(({ city, href }) => (
+              <li key={href}>
+                <a className="text-[#984309] underline underline-offset-4" href={href}>{city}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
 
         <section id="faq" className="mt-12">
           <h2 className="text-xl font-bold md:text-2xl">Frequently asked questions</h2>

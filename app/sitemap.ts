@@ -14,20 +14,20 @@ const BASE_URL = "https://www.realhibachi.com"
 // week had not moved since July. So: a date per route, edited when that route's
 // content actually changes.
 const LAST_UPDATED: Record<string, string> = {
-  "": "2026-09-02T00:00:00.000Z", // hero repositioning, honest trust markers
-  "/es": "2026-09-03T00:00:00.000Z", // Spanish homepage launch
-  "/es/preguntas-frecuentes": "2026-09-03T00:00:00.000Z", // Spanish FAQ launch
+  "": "2026-12-20T17:30:00.000Z",
+  "/es": "2026-12-20T17:30:00.000Z",
+  "/es/preguntas-frecuentes": "2026-12-20T17:30:00.000Z",
   "/mobile-hibachi": "2026-09-05T00:00:00.000Z", // themed LP launch
-  "/on-site-grill-catering": "2026-10-21T00:00:00.000Z", // bbq/grill long-tail page launch (D-1021-03)
-  "/private-hibachi-chef": "2026-09-05T00:00:00.000Z", // themed LP launch
-  "/hibachi-catering": "2026-09-05T00:00:00.000Z", // catering hub launch (was 404)
-  "/hibachi-at-home": "2026-08-27T00:00:00.000Z", // weather policy copy
+  "/on-site-grill-catering": "2026-12-20T17:30:00.000Z",
+  "/private-hibachi-chef": "2026-12-20T17:30:00.000Z",
+  "/hibachi-catering": "2026-12-20T17:30:00.000Z",
+  "/hibachi-at-home": "2026-12-19T08:03:00.000Z",
   "/menu": "2026-08-27T00:00:00.000Z", // sourcing spec section
-  "/faq": "2026-08-27T00:00:00.000Z", // allergen and tent answers
+  "/faq": "2026-12-20T17:30:00.000Z",
   "/book": "2026-08-27T00:00:00.000Z", // tent copy
   "/blog": "2026-08-26T00:00:00.000Z", // four new posts
   "/locations/la-orange-county": "2026-08-27T00:00:00.000Z", // child pricing
-  "/for-ai": "2026-09-17T00:00:00.000Z", // facts + booking API for AI agents
+  "/for-ai": "2026-12-20T17:30:00.000Z",
 }
 
 // Routes not listed above genuinely have not changed since the SEO rebuild.

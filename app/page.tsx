@@ -214,7 +214,7 @@ export default function Home() {
               onClick={onQuote("home_pricing_standard")}
             />
             <PlanCard
-              kicker="Mon–Thu · any party size"
+              kicker="Mon–Thu · Holiday periods excluded"
               title="Weekday Special"
               price={`$${fmt(GUEST_TIERS.adult.weekdayPrice)}`}
               unit="/adult"

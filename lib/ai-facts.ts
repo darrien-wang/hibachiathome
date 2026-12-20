@@ -8,7 +8,7 @@
 // contradicts), and AI answers repeat whatever this file says to customers.
 //
 // Owner decisions for this surface (2026-09-17): agents get exact prices (the
-// human-facing pages show ranges, D-0913-06), the refundable deposit is
+// human-facing pages show ranges, D-0913-06), the booking deposit is
 // explained (an agent booking for someone needs the whole process, unlike the
 // marketing pages, D-0913-01), and agents may submit a quote request on a
 // customer's behalf through the documented API.
@@ -35,6 +35,7 @@ import {
   isPromotionActive,
 } from "@/config/pricing-rules"
 import { premiumProteins, sides } from "@/config/menu-items"
+import { cityPages } from "@/config/city-pages"
 import { faqGroups } from "@/config/faq-groups"
 import { phone, siteConfig } from "@/config/site"
 
@@ -47,6 +48,12 @@ export const SITE = "https://www.realhibachi.com"
  * and the workbench quote tool's LARGE_PARTY_APPETIZER_UNTIL with it.
  */
 const LARGE_PARTY_PLATTER: { until: string | null } = { until: null }
+
+// Same published routes as the sitemap. A city page is not a blanket coverage promise.
+export const cityGuides = cityPages
+  .map(({ city, county, slug }) => ({ city, county, href: `${SITE}/hibachi-at-home/${slug}` }))
+  .sort((a, b) => a.city.localeCompare(b.city, "en"))
+const counties = [...new Set(cityGuides.map(({ county }) => county))].sort()
 
 export type FactSection = { id: string; title: string; items: string[] }
 
@@ -80,7 +87,7 @@ export function getAiFacts(now = new Date()): { summary: string; sections: FactS
     // the invoice carries it. Agents answer price questions with these figures.
     `Event minimum: ${usd(MINIMUM_SPEND)} (the food total after discounts, before travel and tip).`,
     `Weekday Special, Monday-Thursday: ${usd2(adult.weekdayPrice)} per adult, ${usd2(child.weekdayPrice)} per child, plus a free ${WEEKDAY_SPECIAL.appetizerPlatter.label.replace(/^Free /, "").toLowerCase()} (${WEEKDAY_SPECIAL.appetizerPlatter.detail}): gyoza or spring rolls for every guest, or edamame for the table, gyoza if the customer doesn't choose. Any party size, full menu.${blackouts.length ? ` Not available on major holidays: ${blackouts.join("; ")}.` : ""}`,
-    `${PARTY_SIZE_CUSTOM_FROM}+ guests get a custom quote.`,
+    `For ${PARTY_SIZE_CUSTOM_FROM} or more adults and children ages 5–12 combined, ask for a custom quote.`,
     ...(platterOn
       ? [`Parties of ${LARGE_PARTY_APPETIZER_MIN}+ adults on any day get the same free ${WEEKDAY_SPECIAL.appetizerPlatter.label.replace(/^Free /, "").toLowerCase()} (${WEEKDAY_SPECIAL.appetizerPlatter.detail}). Counted in paying heads: each adult 1, a child 5-12 counts as half and an under-5 does not count. It is one per party: a qualifying weekday party gets one, not two.`]
       : []),
@@ -102,7 +109,7 @@ export function getAiFacts(now = new Date()): { summary: string; sections: FactS
       .filter(Boolean)
       .join(", ")}.`,
     `Gratuity is not included; 20-25% for the chef is customary.`,
-    `Example: 15 adults on a Saturday = 15 x ${usd2(adult.price)} = ${usd2(15 * adult.price)}, plus travel if over ${TRAVEL_FREE_RADIUS_MILES} miles. The /api/agent/price endpoint computes any party exactly.`,
+    `Example: 15 adults on a Saturday = 15 x ${usd2(adult.price)} = ${usd2(15 * adult.price)}, plus travel if over ${TRAVEL_FREE_RADIUS_MILES} miles. Use the party date, age groups and event ZIP for a quote.`,
   ]
 
   const included: string[] = [
@@ -114,9 +121,9 @@ export function getAiFacts(now = new Date()): { summary: string; sections: FactS
   ]
 
   const booking: string[] = [
-    `1. Check a date: GET ${SITE}/api/quote/slot-availability?date=YYYY-MM-DD returns open start times.`,
-    `2. Get the exact price: GET ${SITE}/api/agent/price?adults=N&kids=N&date=YYYY-MM-DD&zip=ZIP.`,
-    `3. Only with the customer's permission, submit a quote request: POST ${SITE}/api/agent/quote-request with their name, mobile and email. We text and email them the exact quote and a secure link to lock the date, and we follow up by text.`,
+    `1. Check a date with GET ${SITE}/api/quote/slot-availability?date=YYYY-MM-DD. The four sample times are estimates. Ask us about a full or unlisted time. A lookup or quote request does not reserve a date.`,
+    `2. Check pricing with GET ${SITE}/api/agent/price?adults=N&kids=N&date=YYYY-MM-DD&zip=ZIP. If customQuote is true, ask the team for a price. If travel.drivingMiles is null, the travel fee still needs confirmation.`,
+    `3. Only with the customer's permission, submit a quote request: POST ${SITE}/api/agent/quote-request with their name, mobile and email. The team follows up directly. Check the delivery status before telling the customer a message arrived.`,
     `4. The customer locks the date themselves through that link with a $${LOCK_DEPOSIT.toFixed(2)} deposit, paid by card through Stripe, which comes off the party total; the rest is settled after the party. Agents never handle payment. Moving the date is free with at least ${FREE_CHANGE_HOURS} hours' notice and the deposit moves with it; the deposit is not refunded if the party is cancelled, and cancelling inside ${FREE_CHANGE_HOURS} hours adds a $${LOCK_LATE_CANCEL_FEE} fee.`,
     `5. The balance is paid on the day of the party: in cash to the chef or by card.`,
     `Full API description (OpenAPI 3.1): ${SITE}/openapi.json. Humans can book at ${SITE}/quote.`,
@@ -124,8 +131,8 @@ export function getAiFacts(now = new Date()): { summary: string; sections: FactS
   ]
 
   const area: string[] = [
-    "Southern California only: Los Angeles, Orange, San Diego, Riverside, San Bernardino and Ventura counties.",
-    `Travel: first ${TRAVEL_FREE_RADIUS_MILES} driving miles free; pass the event ZIP to /api/agent/price for the exact fee.`,
+    `We serve parts of Southern California in ${new Intl.ListFormat("en").format(counties)}. Check your event location with us if your city is not listed.`,
+    `The first ${TRAVEL_FREE_RADIUS_MILES} driving miles are free. Include the event ZIP for a travel estimate. A missing distance does not mean free travel.`,
     `City pages: ${SITE}/hibachi-at-home (all cities), ${SITE}/locations/la-orange-county.`,
   ]
 
@@ -183,7 +190,9 @@ export function renderLlmsTxt(full: boolean, now = new Date()): string {
   for (const [label, path, note] of KEY_PAGES) out.push(`- [${label}](${SITE}${path}): ${note}`)
   out.push("")
   if (full) {
-    out.push("## FAQ", "")
+    out.push("## Local hibachi guides", "")
+    for (const { city, county, href } of cityGuides) out.push(`- [${city}](${href}) — ${county}`)
+    out.push("", "## FAQ", "")
     for (const f of getFaqForAi()) out.push(`### ${f.question}`, "", f.answer, "")
   } else {
     out.push("## More", "", `- [Full version with the complete FAQ](${SITE}/llms-full.txt)`, `- [Booking API (OpenAPI)](${SITE}/openapi.json)`, "")
