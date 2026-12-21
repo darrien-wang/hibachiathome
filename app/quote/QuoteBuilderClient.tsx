@@ -1577,10 +1577,11 @@ export default function QuoteBuilderClient() {
     })
     if (input.eventDate) params.set("event_date", input.eventDate)
     if (eventTime) params.set("event_time", eventTime)
+    if (travelUnknown) params.set("travel_pending", "1")
     if (customerName.trim()) params.set("customer_name", customerName.trim())
     if (customerEmail.trim()) params.set("customer_email", customerEmail.trim())
     return `/deposit/pay?${params.toString()}`
-  }, [input, result.totalRange.low, result.totalRange.high, eventTime, customerName, customerEmail])
+  }, [input, result.totalRange.low, result.totalRange.high, eventTime, customerName, customerEmail, travelUnknown])
   const priceCard = (
     <div className="flex flex-col gap-1.5 rounded-[28px] bg-flame p-[22px] text-cream lg:p-7">
       <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-flame-100">

@@ -13,7 +13,7 @@ import { createServerSupabaseClient } from "@/lib/supabase"
 // details whichever one she opens (2026-09-27).
 export const dynamic = "force-dynamic"
 
-type LatestQuote = { adults: number; kids: number; location: string; date: string; total: number; at: string }
+type LatestQuote = { adults: number; kids: number; location: string; date: string; total: number; at: string; travelPending?: boolean }
 
 async function latestQuoteFor(leadId: string | null): Promise<LatestQuote | null> {
   if (!leadId || !/^[0-9a-f-]{36}$/i.test(leadId)) return null
@@ -37,6 +37,10 @@ async function latestQuoteFor(leadId: string | null): Promise<LatestQuote | null
     location: typeof p.cityName === "string" ? p.cityName : "",
     date,
     total: c.total,
+    // A missing flag on an older zero-fee quote is not proof of a measured trip.
+    travelPending: typeof c.travelFee === "number" && c.travelFee > 0 ? false
+      : typeof c.travelPending === "boolean" ? c.travelPending
+      : typeof p.travelPending === "boolean" ? p.travelPending : undefined,
     at: String((data as { created_at?: string } | null)?.created_at ?? ""),
   }
 }

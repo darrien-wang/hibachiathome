@@ -211,6 +211,15 @@ function DepositPaymentPageInner() {
   // links now ask for what is missing, right above the button. Agreed-total
   // links stay read-only: the signed price belongs to the party as quoted.
   const detailsEditable = isPrefillSource && !agreedTotalParam
+  // Display only. Do not change the deposit request, price or payment terms.
+  const pendingParam = searchParams.get("travel_pending") === "1"
+  const travelScope = JSON.stringify([
+    source, leadIdParam, eventDateParam, locationParam, adultsParam, kidsParam, estimateHighParam,
+    anotherParam, pendingParam,
+  ])
+  const [travelStatus, setTravelStatus] = useState<{ scope: string; pending: boolean } | null>(null)
+  const travelPending = source === "quote" && !agreedTotalParam && !dealParam &&
+    (travelStatus?.scope === travelScope ? travelStatus.pending : pendingParam)
   // The lead's newest texted quote, when it differs from this link (a
   // customer who asked twice holds two links with two prices - Esme had a
   // 15-guest one and a 14-guest one and asked which was "real"). Whichever
@@ -411,7 +420,9 @@ function DepositPaymentPageInner() {
     }
     const identity = { leadId: leadIdParam, email: customerEmailParam, eventDate: eventDateParam }
     let cancelled = false
+    let lastCheck = 0
     const check = async () => {
+      const checkId = ++lastCheck
       const marker = readDepositMarker(identity)
       if (marker) setLock({ status: "locked", info: marker })
       const canAsk = Boolean(leadIdParam) || Boolean(customerEmailParam && eventDateParam)
@@ -432,14 +443,18 @@ function DepositPaymentPageInner() {
               event_date?: string
               event_time?: string
               manage_url?: string
-              latest_quote?: { adults: number; kids: number; location: string; date: string; total: number }
+              latest_quote?: { adults: number; kids: number; location: string; date: string; total: number; travelPending?: boolean }
             }
           | null
         if (cancelled) return
         // A texted-quote link opens on the lead's newest quote when that
         // differs from the link itself (two links, two headcounts).
         const lq = data?.latest_quote
-        if (lq && source === "quote" && typeof lq.total === "number") {
+        if (lq && source === "quote" && typeof lq.total === "number" && checkId === lastCheck) {
+          // Travel may change from pending to measured without a change in total.
+          if (leadIdParam && typeof lq.travelPending === "boolean") {
+            setTravelStatus({ scope: travelScope, pending: lq.travelPending })
+          }
           const differs =
             lq.adults !== (adultsParam ?? 0) ||
             lq.kids !== (kidsParam ?? 0) ||
@@ -485,7 +500,7 @@ function DepositPaymentPageInner() {
       window.removeEventListener("pageshow", onShow)
       document.removeEventListener("visibilitychange", onVisible)
     }
-  }, [anotherParam, leadIdParam, customerEmailParam, eventDateParam, source, adultsParam, kidsParam, locationParam, estimateHighParam])
+  }, [anotherParam, leadIdParam, customerEmailParam, eventDateParam, source, adultsParam, kidsParam, locationParam, estimateHighParam, travelScope])
 
   const totalAmount = useMemo(() => (booking ? calculateTotalAmount(booking) : 0), [booking])
   const hasBookingEstimateRange =
@@ -772,6 +787,11 @@ function DepositPaymentPageInner() {
             {shownEstimate !== null ? formatRange(shownEstimate, shownEstimate) : totalEstimateText}
           </span>
         </div>
+        {travelPending && (
+          <p role="status" className="mt-2 text-sm font-semibold text-clay-700">
+            Travel is not included in this estimate yet. We’ll confirm it using your event address.
+          </p>
+        )}
         {latest ? (
           <p className="mt-2 text-[13px] text-clay-600">Using your latest details from our text thread.</p>
         ) : null}
@@ -876,10 +896,16 @@ function DepositPaymentPageInner() {
 
         <div className="mt-6 rounded-[28px] bg-cream px-5 py-4 text-left text-sm text-ink">
           <p className="font-semibold">How you can pay</p>
-          <p className="mt-1 text-clay-700">
-            Your quote is the cash price, sales tax included. The {LOCK_DEPOSIT_TEXT} deposit you pay today comes off it; pay your chef
-            the rest in cash on the day and that&apos;s the whole bill.
-          </p>
+          {travelPending ? (
+            <p className="mt-1 text-clay-700">
+              Travel is not included in this estimate yet. The balances below are estimates after your {LOCK_DEPOSIT_TEXT} deposit.
+            </p>
+          ) : (
+            <p className="mt-1 text-clay-700">
+              Your quote is the cash price, sales tax included. The {LOCK_DEPOSIT_TEXT} deposit you pay today comes off it; pay your chef
+              the rest in cash on the day and that&apos;s the whole bill.
+            </p>
+          )}
           <ul className="mt-2 space-y-1">
             <li>
               <span className="font-semibold">Deposit today</span> — {money(depositAmount)}, comes off your total

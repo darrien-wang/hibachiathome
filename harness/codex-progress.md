@@ -3148,3 +3148,8 @@ Local verification and limits are in [the copy review](verification/2026-12-20-c
 The public FAQ now explains an estimate before RSVPs are final, rental host checks and the separate reservation step. The long AI summary and HTML link to the same published cities as the sitemap. Sample times, custom quotes, unconfirmed travel and holiday periods are qualified. The sitemap dates reflect the verified December 19 and 20 releases. Keep individual city content and operational pricing unchanged.
 
 See [offline checks](verification/2026-12-20-geo-facts/results.md). This candidate has no production release. Recheck affected sitemap dates at release and keep booking outcomes separate from search answer samples.
+
+## 2026-12-21 PT · QUOTE-01-TRAVEL-AT-DEPOSIT-001
+
+- Keep the effective pending travel state on new quote links and the latest formal estimate. Retain the raw flag for comparison. Qualify balances while travel is pending.
+- [Offline checks](verification/2026-12-21-quote-travel/results.md) cover the two link sources, state refreshes, both widths and an isolated build. No deployment or live checkout.

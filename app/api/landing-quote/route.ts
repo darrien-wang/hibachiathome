@@ -265,7 +265,12 @@ export async function POST(request: NextRequest) {
           ...body,
           ...(carried ? { cityName, travelPending, cardCity: typedCity } : {}),
           phone: phoneE164,
-          computed: { weekday, subtotal, total, travelFee },
+          computed: {
+            weekday, subtotal, total, travelFee,
+            // Keep the effective travel state alongside the formal estimate, including
+            // when the city table overrides the incoming flag. Preserve the raw input.
+            ...(!contactOnly && !talking && !priceCheck ? { travelPending: travelPending && travelFee === 0 } : {}),
+          },
         },
       })
       leadId = lead.leadId
@@ -397,6 +402,7 @@ export async function POST(request: NextRequest) {
     estimate_high: String(Math.round(total)),
   })
   if (eventDate) dp.set("event_date", eventDate)
+  if (travelPending && travelFee === 0) dp.set("travel_pending", "1")
   if (email) dp.set("customer_email", email)
   // Without this the deposit page falls back to "Guest", which then rides
   // into the Stripe metadata, the placeholder booking and the success page.

@@ -1368,5 +1368,16 @@
       "Show estimated headcount, rental host checks and the difference between requesting a price and reserving a date in the FAQ, structured answers and AI text."
     ],
     "passes": true
+  },
+  {
+    "id": "QUOTE-01-TRAVEL-AT-DEPOSIT-001",
+    "priority": "P1",
+    "category": "functional",
+    "description": "Preserve the travel disclaimer from a formal quote when showing the estimated balance.",
+    "steps": [
+      "Verify generated links and the latest quote for unresolved travel, measured zero and priced travel. Keep the raw input and the effective state separate.",
+      "Compare direct, receipt and linked quotes at 360 and 1280 pixels. Test late refresh, same-price transitions, headcount changes and non-quote controls without opening checkout."
+    ],
+    "passes": true
   }
 ]
