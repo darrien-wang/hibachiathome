@@ -98,6 +98,12 @@ test("callback · talking about a call without asking for one does not ring", ()
     "Hey, in a meeting call now, will reply after",
     "Please don’t call me.", // iPhone apostrophe
     "No need to call me.",
+    "Please don't give me a call.",
+    "I do not want a call back.",
+    "Did you just try to call me?",
+    "Was that you trying to call me?",
+    "Did y'all call me?",
+    "Thank you for giving me a call back.",
   ]) assert.equal(wantsCall(t), false, t)
 })
 
@@ -117,6 +123,10 @@ test("callback · a real ask still rings next to talk about a call", () => {
     "Can you join me on a quick call now?",
     "Would love to get you on a quick call",
     "Can you guys hop on a call with me now?",
+    // A question or thanks about a call, then a real ask
+    "Was that you calling? Call me back please",
+    "Thanks for giving me a call back, can you call me again Monday?",
+    "I don't want to miss your call, please call me at 3",
   ]) assert.equal(wantsCall(t), true, t)
 })
 
