@@ -58,7 +58,8 @@ const ASKS = new RegExp(
   ].join("|"),
   "i",
 )
-const REFUSES = /\b(don'?t|do not|no|never|can'?t|cannot|won'?t|not able to) (call|calls|phone|talk)\b|\btext only\b|\bno (me )?llam/i
+// iPhone apostrophes count ("Please don’t call me"), and so does "No need to call me" (2026-12-21).
+const REFUSES = /\b(don['’]?t|do not|no|never|can['’]?t|cannot|won['’]?t|not able to) (call|calls|phone|talk)\b|\bno need to (call|phone|ring)\b|\bdon['’]?t need (a |to )?(call|phone)\b|\btext only\b|\bno (me )?llam/i
 // The customer calling us: "Can I call this number?" (Menifee 11-24), "I'll call back later". The
 // "call this number" / "call back" asks above read the same words the other way round. Texts often
 // drop the "I": "Will call back later", "Ok will call back in a bit" (2026-12-21).
@@ -90,10 +91,14 @@ const ARRIVAL_NOTE = new RegExp(
 // 2026-12-21: 「以后app能不能不要一惊一乍的」). A customer who texted that they were busy on a
 // conference call read as "call now": the ring said 客人想跟你通电话 and put the owner through in
 // the middle of the customer's meeting. Asking whether we called ("Did you just call me?") read as
-// "call me", and thanks for a call ("Thanks for the call back") as "call back". "Hop on a call" is
-// an ask and stays, and "on my phone call me" keeps its "call me".
-const CALL_KIND = String.raw`(conference|conf|zoom|teams|work|business|video|phone|cell|sales|client|team|staff|board|group|company|meeting|facetime|quick|short|long|important|another|other|personal|family)`
-const ON_A_CALL = String.raw`(?<!\b(hop|hopping|hopped|jump|jumping|jumped|get|getting)\s+)\b(on|in)\s+((a|an|the|my|our|his|her|their|another|this|that|one)\s+)?(${CALL_KIND}\s+){0,2}calls?\b(?!\s+(me|us)\b)`
+// "call me", and thanks for a call ("Thanks for the call back") as "call back". Being on a call
+// counts only where the customer says it of themselves - at the start of the text or a sentence,
+// or after "I'm / we're / still / just / ok / sorry" - so an invitation ("Could we talk on a quick
+// call?", "Can you join me on a call now?", "Hop on a call") stays an ask, and "on my phone call
+// me" keeps its "call me".
+const CALL_KIND = String.raw`(?:conference|conf|zoom|teams|work|business|video|phone|cell|sales|client|team|staff|board|group|company|meeting|facetime|quick|short|long|important|another|other|personal|family)`
+const BUSY_LEAD = String.raw`(?:^|[.!?;,]\s*|\b(?:ok|okay|k|sorry|yes|yeah|yep|hey|hi|hello|currently|still|just|i['’]?m|im|i am|we['’]?re|we are|was|were|been|(?:i|we)['’]ll be|(?:i|we) will be|ill be|stuck|busy)\s+)`
+const ON_A_CALL = String.raw`${BUSY_LEAD}(?:on|in)\s+(?:(?:a|an|the|my|our|another|this|that|one)\s+)?(?:${CALL_KIND}\s+){0,2}calls?\b(?!\s+(?:me|us)\b)`
 const DID_YOU_CALL = String.raw`\b(did|was|were|has|have)\s+(you guys|you|u|ya|someone|somebody|anyone|anybody)\s+(just\s+|already\s+|try(ing)?\s+to\s+)?(call|calling|called|ring|ringing|rang)(\s+(me|us))?\b|\bmissed\s+(a|your|ur|the)\s+call\b`
 const THANKS_FOR_CALL = String.raw`\b(thanks|thank you|thank u|thx|ty|appreciate)(\s+(so much|again))?(\s+for)?\s+(the|your|ur)\s+(quick\s+)?(phone\s+)?call\b(\s+back\b)?`
 const NOT_AN_ASK = new RegExp([ON_A_CALL, DID_YOU_CALL, THANKS_FOR_CALL].join("|"), "gi")

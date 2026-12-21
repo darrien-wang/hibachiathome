@@ -94,6 +94,10 @@ test("callback · talking about a call without asking for one does not ring", ()
     "Thank you for the quick call",
     "Will call back later",
     "Ok will call back in a bit",
+    "Sorry was on a call, will text in 5",
+    "Hey, in a meeting call now, will reply after",
+    "Please don’t call me.", // iPhone apostrophe
+    "No need to call me.",
   ]) assert.equal(wantsCall(t), false, t)
 })
 
@@ -108,6 +112,11 @@ test("callback · a real ask still rings next to talk about a call", () => {
     "Will you call me back?",
     "Can I get a call back?",
     "Call now if you can, I'm in the car",
+    // An invitation to a call is not the customer being on one (review of the first cut, 12-21)
+    "Could we talk on a quick call?",
+    "Can you join me on a quick call now?",
+    "Would love to get you on a quick call",
+    "Can you guys hop on a call with me now?",
   ]) assert.equal(wantsCall(t), true, t)
 })
 
