@@ -217,14 +217,18 @@ function DepositPaymentPageInner() {
     source, leadIdParam, eventDateParam, locationParam, adultsParam, kidsParam, estimateHighParam,
     anotherParam, pendingParam,
   ])
-  const [travelStatus, setTravelStatus] = useState<{ scope: string; pending: boolean } | null>(null)
-  const travelPending = source === "quote" && !agreedTotalParam && !dealParam &&
-    (travelStatus?.scope === travelScope ? travelStatus.pending : pendingParam)
+  const [travelStatus, setTravelStatus] = useState<{ scope: string; pending: boolean; forLink: boolean } | null>(null)
   // The lead's newest texted quote, when it differs from this link (a
   // customer who asked twice holds two links with two prices - Esme had a
   // 15-guest one and a 14-guest one and asked which was "real"). Whichever
   // link she opens, the page starts from what she told us last.
   const [latest, setLatest] = useState<{ adults: number; kids: number; location: string; date: string; total: number } | null>(null)
+  const travel = travelStatus?.scope === travelScope ? travelStatus : null
+  const showTravel = source === "quote" && !agreedTotalParam && !dealParam
+  // A restored tab may still display an alternate estimate after the server
+  // returns to the link's original quote. Do not mix the two quotes' terms.
+  const travelChanged = showTravel && Boolean(latest && travel?.forLink)
+  const travelPending = showTravel && !travelChanged && (travel?.pending ?? pendingParam)
   const base = useMemo(
     () => ({
       adults: latest?.adults ?? adultsParam ?? 0,
@@ -451,16 +455,17 @@ function DepositPaymentPageInner() {
         // differs from the link itself (two links, two headcounts).
         const lq = data?.latest_quote
         if (lq && source === "quote" && typeof lq.total === "number" && checkId === lastCheck) {
-          // Travel may change from pending to measured without a change in total.
-          if (leadIdParam && typeof lq.travelPending === "boolean") {
-            setTravelStatus({ scope: travelScope, pending: lq.travelPending })
-          }
           const differs =
             lq.adults !== (adultsParam ?? 0) ||
             lq.kids !== (kidsParam ?? 0) ||
             (Boolean(lq.location) && lq.location !== locationParam) ||
             (Boolean(lq.date) && lq.date !== eventDateParam) ||
             Math.round(lq.total) !== Math.round(estimateHighParam ?? 0)
+          // Travel may change from pending to measured without a change in total.
+          if (leadIdParam) {
+            const pending = typeof lq.travelPending === "boolean" ? lq.travelPending : pendingParam
+            setTravelStatus({ scope: travelScope, pending, forLink: !differs })
+          }
           if (differs) {
             setLatest(lq)
             setAdultsInput(lq.adults)
@@ -500,7 +505,7 @@ function DepositPaymentPageInner() {
       window.removeEventListener("pageshow", onShow)
       document.removeEventListener("visibilitychange", onVisible)
     }
-  }, [anotherParam, leadIdParam, customerEmailParam, eventDateParam, source, adultsParam, kidsParam, locationParam, estimateHighParam, travelScope])
+  }, [anotherParam, leadIdParam, customerEmailParam, eventDateParam, source, adultsParam, kidsParam, locationParam, estimateHighParam, travelScope, pendingParam])
 
   const totalAmount = useMemo(() => (booking ? calculateTotalAmount(booking) : 0), [booking])
   const hasBookingEstimateRange =
@@ -792,7 +797,11 @@ function DepositPaymentPageInner() {
             Travel is not included in this estimate yet. We’ll confirm it using your event address.
           </p>
         )}
-        {latest ? (
+        {travelChanged ? (
+          <p role="status" className="mt-2 text-sm font-semibold text-clay-700">
+            Your quote has changed. Please confirm your total and any travel costs with us before paying.
+          </p>
+        ) : latest ? (
           <p className="mt-2 text-[13px] text-clay-600">Using your latest details from our text thread.</p>
         ) : null}
 
@@ -896,9 +905,10 @@ function DepositPaymentPageInner() {
 
         <div className="mt-6 rounded-[28px] bg-cream px-5 py-4 text-left text-sm text-ink">
           <p className="font-semibold">How you can pay</p>
-          {travelPending ? (
+          {travelPending || travelChanged ? (
             <p className="mt-1 text-clay-700">
-              Travel is not included in this estimate yet. The balances below are estimates after your {LOCK_DEPOSIT_TEXT} deposit.
+              {travelPending && "Travel is not included in this estimate yet. "}
+              The balances below are estimates after your {LOCK_DEPOSIT_TEXT} deposit.
             </p>
           ) : (
             <p className="mt-1 text-clay-700">

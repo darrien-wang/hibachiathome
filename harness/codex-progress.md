@@ -3153,3 +3153,8 @@ See [offline checks](verification/2026-12-20-geo-facts/results.md). This candida
 
 - Keep the effective pending travel state on new quote links and the latest formal estimate. Retain the raw flag for comparison. Qualify balances while travel is pending.
 - [Offline checks](verification/2026-12-21-quote-travel/results.md) cover the two link sources, state refreshes, both widths and an isolated build. No deployment or live checkout.
+
+## 2026-12-21 PT · QUOTE-01-TRAVEL-RESTORE-001
+
+- Handle a restored original quote while another estimate is displayed. Ask for confirmation before payment without changing amounts, form inputs, or checkout behavior.
+- [Release checks](verification/2026-12-21-quote-travel/results.md) include both return sequences, headcount edits and mobile and desktop rendering.

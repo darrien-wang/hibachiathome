@@ -1379,5 +1379,16 @@
       "Compare direct, receipt and linked quotes at 360 and 1280 pixels. Test late refresh, same-price transitions, headcount changes and non-quote controls without opening checkout."
     ],
     "passes": true
+  },
+  {
+    "id": "QUOTE-01-TRAVEL-RESTORE-001",
+    "priority": "P1",
+    "category": "functional",
+    "description": "Do not use the original link\u2019s travel claim on a different estimate still on screen.",
+    "steps": [
+      "Switch between a pending estimate and a priced trip, then restore the original quote on the same tab in both directions.",
+      "Confirm the changed-quote message and estimated balances, preserve guest edits and keep existing checkout amounts unchanged."
+    ],
+    "passes": true
   }
 ]
