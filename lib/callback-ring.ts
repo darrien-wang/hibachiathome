@@ -60,8 +60,9 @@ const ASKS = new RegExp(
 )
 const REFUSES = /\b(don'?t|do not|no|never|can'?t|cannot|won'?t|not able to) (call|calls|phone|talk)\b|\btext only\b|\bno (me )?llam/i
 // The customer calling us: "Can I call this number?" (Menifee 11-24), "I'll call back later". The
-// "call this number" / "call back" asks above read the same words the other way round.
-const SELF_CALLS = /\b(i|we)(['’]ll|['’]d| will| would| can| could| may| might| shall| should| gonna| am going to| are going to)? (call|phone|ring)\b|\b(can|could|may|shall|should) (i|we) (call|phone|ring)\b/i
+// "call this number" / "call back" asks above read the same words the other way round. Texts often
+// drop the "I": "Will call back later", "Ok will call back in a bit" (2026-12-21).
+const SELF_CALLS = /\b(i|we)(['’]ll|['’]d| will| would| can| could| may| might| shall| should| gonna| am going to| are going to)? (call|phone|ring)\b|\b(can|could|may|shall|should) (i|we) (call|phone|ring)\b|(^|[.!?;,]\s*|\b(ok|okay|k|sure|yes|yeah|yep|np|sounds good|got it)[,.!]?\s+)(will|gonna|going to)\s+(call|phone|ring)\b/i
 // Asking us to call in so many words still rings, even next to the above ("Can I call you, or can you call me?").
 const ASKS_US = /\bcall me\b|\bgive (me|us) a (call|ring|buzz)\b|\b(can|could|would|will) (you|u|ya|someone|somebody)( please)? (call|phone|ring)\b|\bplease call\b|\bll[aá]m[ae]me\b|\bme (puede|puedes|pueden|podr[ií]a|podr[ií]as) llamar\b|\bpueden? llamarme\b/i
 // "Call me when you arrive" tells the chef how to reach the host at the party; it is not a request
@@ -85,9 +86,20 @@ const ARRIVAL_NOTE = new RegExp(
   ].join("|"),
   "gi",
 )
+// Other texts that use the word "call" without asking us for one are taken out the same way (owner
+// 2026-12-21: 「以后app能不能不要一惊一乍的」). A customer who texted that they were busy on a
+// conference call read as "call now": the ring said 客人想跟你通电话 and put the owner through in
+// the middle of the customer's meeting. Asking whether we called ("Did you just call me?") read as
+// "call me", and thanks for a call ("Thanks for the call back") as "call back". "Hop on a call" is
+// an ask and stays, and "on my phone call me" keeps its "call me".
+const CALL_KIND = String.raw`(conference|conf|zoom|teams|work|business|video|phone|cell|sales|client|team|staff|board|group|company|meeting|facetime|quick|short|long|important|another|other|personal|family)`
+const ON_A_CALL = String.raw`(?<!\b(hop|hopping|hopped|jump|jumping|jumped|get|getting)\s+)\b(on|in)\s+((a|an|the|my|our|his|her|their|another|this|that|one)\s+)?(${CALL_KIND}\s+){0,2}calls?\b(?!\s+(me|us)\b)`
+const DID_YOU_CALL = String.raw`\b(did|was|were|has|have)\s+(you guys|you|u|ya|someone|somebody|anyone|anybody)\s+(just\s+|already\s+|try(ing)?\s+to\s+)?(call|calling|called|ring|ringing|rang)(\s+(me|us))?\b|\bmissed\s+(a|your|ur|the)\s+call\b`
+const THANKS_FOR_CALL = String.raw`\b(thanks|thank you|thank u|thx|ty|appreciate)(\s+(so much|again))?(\s+for)?\s+(the|your|ur)\s+(quick\s+)?(phone\s+)?call\b(\s+back\b)?`
+const NOT_AN_ASK = new RegExp([ON_A_CALL, DID_YOU_CALL, THANKS_FOR_CALL].join("|"), "gi")
 
 export function wantsCall(body: string | null | undefined): boolean {
-  const s = (body ?? "").replace(ARRIVAL_NOTE, " ").trim()
+  const s = (body ?? "").replace(ARRIVAL_NOTE, " ").replace(NOT_AN_ASK, " ").trim()
   if (s.length === 0 || !ASKS.test(s) || REFUSES.test(s)) return false
   return !SELF_CALLS.test(s) || ASKS_US.test(s)
 }

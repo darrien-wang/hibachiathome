@@ -78,6 +78,39 @@ test("callback · a real ask still rings, with or without an arrival note", () =
   ]) assert.equal(wantsCall(t), true, t)
 })
 
+// 12-21: a customer said they were busy on a call of their own, and it rang 客人想跟你通电话; the
+// owner pressed 1 and was put through mid-meeting (owner: 「以后app能不能不要一惊一乍的」).
+test("callback · talking about a call without asking for one does not ring", () => {
+  for (const t of [
+    "In a conference call right now, will text after",
+    "On a zoom call now, give me 20 min",
+    "On a call now will text you right after",
+    "I'm in a work call now",
+    "I'm on call now, will text later",
+    "Did you just call me?",
+    "Did someone call me from this number?",
+    "I missed a call back from you guys",
+    "Thanks for the call back!",
+    "Thank you for the quick call",
+    "Will call back later",
+    "Ok will call back in a bit",
+  ]) assert.equal(wantsCall(t), false, t)
+})
+
+test("callback · a real ask still rings next to talk about a call", () => {
+  for (const t of [
+    "On a call now, can you call me in 10?",
+    "I'm in a team call. Call me after 3",
+    "I'm on my phone call me back",
+    "Did you just call me? Please call me back",
+    "Thanks for the call, can you call me again tomorrow?",
+    "Can we hop on a quick call?",
+    "Will you call me back?",
+    "Can I get a call back?",
+    "Call now if you can, I'm in the car",
+  ]) assert.equal(wantsCall(t), true, t)
+})
+
 test("callback · one ring per request; each press of 2 buys one more (owner 11-24: 一次就够了)", () => {
   assert.equal(MAX_RINGS, 1)
   const req = { touchpoint_type: "callback_request", occurred_at: "2026-11-24T22:21:05.514Z", raw_payload_json: { phone: "+19512831883", why: "Can I call this number?" } }
