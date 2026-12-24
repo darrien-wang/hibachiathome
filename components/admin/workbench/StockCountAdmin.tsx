@@ -31,7 +31,7 @@ export default function StockCountAdmin({ adminKey }: { adminKey: string }) {
   const copy = async (url: string, name: string) => {
     try {
       await navigator.clipboard.writeText(url)
-      setMsg(`${name} 的盘点链接已复制，发给他`)
+      setMsg(`${name} 的链接已复制，发给他`)
     } catch {
       setMsg(url)
     }
@@ -68,7 +68,7 @@ export default function StockCountAdmin({ adminKey }: { adminKey: string }) {
             {all ? "只看全职和有链接的" : "显示全部员工"}
           </button>
         </div>
-        <div style={{ fontSize: 12, color: MUTED, margin: "4px 0 8px" }}>链接长期有效，收回或重发才失效。</div>
+        <div style={{ fontSize: 12, color: MUTED, margin: "4px 0 8px" }}>链接长期有效，收回或重发才失效。采购页（几天一共要备多少）用同一条，收回、重发一起失效。</div>
         {chefs.length === 0 ? <div className="empty">还没有全职员工，点「显示全部员工」从里面选。</div> : null}
         {chefs.map((s) => (
           <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 0", borderBottom: "1px solid var(--color-line)", flexWrap: "wrap" }}>
@@ -79,6 +79,10 @@ export default function StockCountAdmin({ adminKey }: { adminKey: string }) {
               <>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => void copy(s.url!, s.name)}>
                   复制链接
+                </button>
+                {/* 后勤采购页（老板 2026-12-24）：同一条 token，换成 /tools/buy。 */}
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => void copy(s.url!.replace("/tools/stock?", "/tools/buy?"), s.name)}>
+                  复制采购页链接
                 </button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => void issue(s)}>
                   重发
