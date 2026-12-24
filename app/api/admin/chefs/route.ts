@@ -16,14 +16,19 @@ import { formatTaxRate } from "@/lib/sales-tax-rate"
 import { MAX_CHEFS, normalizeDispatchPlan, rulePlan, type DispatchPlan } from "@/lib/dispatch-plan"
 import { lintOrderStaffing, orderPaidHeads, type OrderForPlan } from "@/lib/dispatch-plan-order"
 import {
+  batchNoticeText,
   chefNoticeSummaryZh,
   chefsRemovedByAssign,
   helpersRemovedByAssign,
   logChefNotices,
   notifyRemovedChefs,
+  partyLabelZh,
   sendSheetsToNewTeam,
+  sheetSendErrorZh,
   sheetSendSummaryZh,
   staleHolders,
+  type BatchAdded,
+  type BatchOff,
   type ChefNoticeResult,
   type PartyRef,
   type SheetLink,
@@ -31,6 +36,7 @@ import {
   type SheetSendResult,
 } from "@/lib/chef-notify"
 import { ackNotices } from "@/lib/chef-notices"
+import { sendSms, toE164 } from "@/lib/sms-thread"
 import { phoneDigits10 } from "@/lib/staff-phones"
 import { roleOf, STAFF_ROLES } from "@/lib/staff-roles"
 import { isOutsourced, keepOutsourcedMark, outsourceBlocker, outsourcedMark, partnerInvoiceUrl, withOutsourcedMark, type OutsourcedMark } from "@/lib/outsourced"
@@ -654,6 +660,137 @@ async function tellRemovedChefs(
   }
 }
 
+/**
+ * 份额页 / 日历地图的「通知改动」（老板 2026-12-24「调排班导致发的短信太多，让这个厨师变得很混乱」）：
+ * 一批单子一起算，每位师傅只收一条短信——新加的单带备料单链接，换下的单说不用去、旧链接作废。
+ * 和 notify_changes 做的是同几件事（staleHolders 撤链接、sendSheetsToNewTeam 发新的），只是备料单
+ * 先只生成链接不发短信（发票应用 sendSms:false），最后按人拼成一条再发；发成了链接记 twilio，没发成记
+ * failed（收件箱照旧能看到没送到的）。派单已经写完才走到这里，出什么错都只在返回里说。
+ */
+async function notifyBatch(
+  supabase: NonNullable<ReturnType<typeof createServerSupabaseClient>>,
+  orderIds: string[],
+  actor: string,
+): Promise<string[]> {
+  const ids = Array.from(new Set(orderIds.filter(isUuid))).slice(0, 60)
+  if (!ids.length) return []
+  const [{ data: parties }, { data: teamRows }, { data: linkRows }] = await Promise.all([
+    supabase.from("orders").select(PARTY_COLUMNS).in("id", ids),
+    supabase.from("order_staff_assignments").select("order_id, staff_member_id").in("order_id", ids).in("assignment_status", ACTIVE_ASSIGNMENT),
+    supabase.from("chef_sheet_links").select("order_id, staff_member_id, sent_via, first_opened_at, revoked_at, stale").in("order_id", ids),
+  ])
+  type Party = PartyRef & { order_status?: string | null }
+  type OffRef = { orderId: string; reason: "reassigned" | "cancelled"; result: ChefNoticeResult }
+  type ChefBatch = { name: string; phone: string | null; added: BatchAdded[]; off: BatchOff[]; addedOrders: string[]; offRefs: OffRef[] }
+  const chefs = new Map<string, ChefBatch>()
+  const chefOf = (id: string, name: string, phone: string | null): ChefBatch => {
+    const c = chefs.get(id) ?? { name, phone, added: [], off: [], addedOrders: [], offRefs: [] }
+    if (!c.phone && phone) c.phone = phone
+    chefs.set(id, c)
+    return c
+  }
+  const quietOff: OffRef[] = []
+  const problems: string[] = []
+  const perOrder = new Map<string, { removed: string[]; sheets: string[] }>()
+  for (const party of (parties ?? []) as unknown as Party[]) {
+    const team = Array.from(new Set(((teamRows ?? []) as Array<{ order_id: string; staff_member_id: string }>).filter((a) => a.order_id === party.id).map((a) => String(a.staff_member_id))))
+    const links = ((linkRows ?? []) as Array<SheetLink & { order_id: string }>).filter((l) => l.order_id === party.id)
+    const reason = party.order_status === "cancelled" ? "cancelled" : "reassigned"
+    const offIds = staleHolders(team, links)
+    // 撤链接照常在 notifyRemovedChefs 里做；它要发的那句先收着不发，最后拼进各人的一条里。
+    const results = offIds.length
+      ? await notifyRemovedChefs(supabase, { order: party, staffIds: offIds, reason, send: async () => ({ ok: true, sid: "batch", status: "queued" }) })
+      : []
+    for (const r of results) {
+      if (!r.text || r.skipped || r.error) {
+        quietOff.push({ orderId: party.id, reason, result: r })
+        continue
+      }
+      const c = chefOf(r.staffId, r.name, r.phone)
+      c.off.push({ party, cancelled: reason === "cancelled", hadSheet: r.hadSheet })
+      c.offRefs.push({ orderId: party.id, reason, result: { ...r, texted: false, sid: undefined } })
+    }
+    const urls = new Map<string, string>()
+    const sent = await sendSheetsToNewTeam(supabase, {
+      orderId: party.id,
+      team,
+      sentBy: "workbench:notify",
+      send: async (x) => {
+        const r = await sendSheetViaInvoice({ ...x, sendSms: false })
+        if (!r.ok) return { ok: false, error: r.error, code: r.code ?? null }
+        urls.set(x.staffMemberId, r.url)
+        return { ok: true, url: r.url, sms: { delivered: true } }
+      },
+    })
+    for (const s of sent) {
+      const url = urls.get(s.staffId)
+      if (s.sent && url) {
+        const c = chefOf(s.staffId, s.name, null)
+        c.added.push({ party, url })
+        c.addedOrders.push(party.id)
+      } else {
+        problems.push(`${s.name}：${partyLabelZh(party)} 的备料单没生成（${sheetSendErrorZh(s.error)}），没发`)
+      }
+    }
+    perOrder.set(party.id, { removed: results.map((r) => r.staffId), sheets: sent.filter((s) => s.sent).map((s) => s.staffId) })
+  }
+
+  const noPhone = Array.from(chefs.entries()).filter(([, c]) => !c.phone).map(([id]) => id)
+  if (noPhone.length) {
+    const { data: rows } = await supabase.from("staff_members").select("id, phone").in("id", noPhone)
+    for (const r of (rows ?? []) as Array<{ id: string; phone: string | null }>) {
+      const c = chefs.get(r.id)
+      if (c) c.phone = toE164(r.phone)
+    }
+  }
+
+  const lines: string[] = []
+  const nowIso = new Date().toISOString()
+  for (const [staffId, c] of chefs) {
+    if (!c.added.length && !c.off.length) continue
+    const body = batchNoticeText(c.added, c.off)
+    let res: { ok: true; sid: string } | { ok: false; error: string }
+    if (!c.phone) res = { ok: false, error: "staff_has_no_phone" }
+    else {
+      try {
+        const r = await sendSms(c.phone, body)
+        res = r.ok ? { ok: true, sid: r.sid } : { ok: false, error: r.error }
+      } catch (e) {
+        res = { ok: false, error: e instanceof Error ? e.message : String(e) }
+      }
+    }
+    for (const ref of c.offRefs) {
+      ref.result.text = body
+      ref.result.texted = res.ok
+      if (res.ok) ref.result.sid = res.sid
+      else ref.result.error = res.error
+    }
+    for (const orderId of c.addedOrders) {
+      await supabase
+        .from("chef_sheet_links")
+        .update({ sent_via: res.ok ? "twilio" : "failed", updated_at: nowIso })
+        .eq("order_id", orderId)
+        .eq("staff_member_id", staffId)
+        .is("revoked_at", null)
+    }
+    const what = [c.added.length ? `新加 ${c.added.length} 单` : "", c.off.length ? `不用去 ${c.off.length} 单` : ""].filter(Boolean).join("、")
+    lines.push(res.ok ? `${c.name}：发了一条（${what}）` : `${c.name}：没发出去（${res.error === "staff_has_no_phone" ? "没存手机号" : res.error}），${what}要另外告诉他`)
+  }
+
+  const allOff = [...quietOff, ...Array.from(chefs.values()).flatMap((c) => c.offRefs)]
+  for (const orderId of new Set(allOff.map((r) => r.orderId))) {
+    for (const reason of ["reassigned", "cancelled"] as const) {
+      const rs = allOff.filter((r) => r.orderId === orderId && r.reason === reason).map((r) => r.result)
+      if (rs.length) await logChefNotices(supabase, orderId, actor, reason, rs)
+    }
+  }
+  const events = Array.from(perOrder.entries())
+    .filter(([, v]) => v.removed.length || v.sheets.length)
+    .map(([orderId, v]) => ({ order_id: orderId, actor, action: "chef_changes_notified", metadata: { removed: v.removed, sheets: v.sheets, batch: true } }))
+  if (events.length) await supabase.from("order_events").insert(events)
+  return [...lines, ...problems]
+}
+
 type SheetIssue = { code?: string; message?: string; messageZh?: string }
 type InvoiceSheetReply =
   | { ok: true; url: string; expiresAt?: string; resent?: boolean; sms?: { delivered?: boolean; error?: string } }
@@ -944,6 +1081,13 @@ export async function POST(request: NextRequest) {
         if (body.quiet === true) return NextResponse.json({ ok: true, added: add.length, removed: drop.length, quiet: true })
         const notifiedH = await tellRemovedChefs(supabase, body.order_id, droppedIds, `workbench:${actor.alias}`, false)
         return NextResponse.json({ ok: true, added: add.length, removed: drop.length, notified: notifiedH, notice: chefNoticeSummaryZh(notifiedH) })
+      }
+      case "notify_batch": {
+        // 份额页 / 日历地图点「通知改动」：这一批单子，每位师傅一条短信（notifyBatch）。
+        const orderIds = Array.isArray(body.order_ids) ? body.order_ids.filter(isUuid) : []
+        if (!orderIds.length) return NextResponse.json({ error: "order_ids required" }, { status: 400 })
+        const lines = await notifyBatch(supabase, orderIds, `workbench:${actor.alias}`)
+        return NextResponse.json({ ok: true, lines })
       }
       case "notify_changes": {
         // 排班图上悄悄改的名单，最后一次性通知（老板 2026-11-13）。和 assign 平时当场做的是同两件事：

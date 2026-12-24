@@ -10,6 +10,7 @@ import { hoursToParty } from "@/lib/dispatch-plan-order"
 import { ROTATION, TARGET_CHEFS, TARGET_MAX, TARGET_MIN } from "@/lib/chef-share"
 import { boardRows, checkGroupMove, headsAfter, headsOf, offHolders, shortOf, teamsAfterGroup, unassignedGroups, weekHeads, type BoardChef, type BoardDay, type BoardStop, type GroupMove, type MoveCheck } from "@/lib/share-move"
 import { apprenticeSeats, apprenticesInCell, MAX_APPRENTICES } from "@/lib/apprentices"
+import { notifyPreviewLines } from "@/lib/notify-preview"
 
 // 份额页 · 拖单调人数（老板 2026-11-14「能够简单的分配每周的总人数，自主的给某些师傅加单和减单」）。
 //
@@ -189,31 +190,25 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
   const pending = loaded.flatMap((d) => [...d.stops, ...(d.outsourced ?? [])].filter((s) => (s.pending?.add.length ?? 0) + (s.pending?.remove.length ?? 0) > 0).map((s) => ({ d, s })))
   const notify = async () => {
     if (!pending.length || busy) return
-    const names = (ids: string[]) => ids.map(nameOf).join("、")
     const ok = await askConfirm({
       title: `通知改动 · ${pending.length} 单`,
       message: [
-        ...pending.map(({ d, s }) =>
-          [`${md(d.date)} ${s.time} ${s.name}：`, s.pending!.add.length ? `发备料单给 ${names(s.pending!.add)}` : "", s.pending!.add.length && s.pending!.remove.length ? "；" : "", s.pending!.remove.length ? `告诉 ${names(s.pending!.remove)} 不用去了` : ""].join(""),
+        ...notifyPreviewLines(
+          pending.map(({ d, s }) => ({ label: `${md(d.date)} ${s.time} ${s.name.split(/\s+/)[0]}`, add: s.pending!.add, remove: s.pending!.remove })),
+          nameOf,
         ),
         "",
-        "都从 213 线发短信。",
+        "每位师傅只收一条短信（从 213 线发），新加的单带备料单链接，不用去的单旧链接作废。",
       ].join("\n"),
       okLabel: "发送",
     })
     if (!ok) return
     setBusy(true)
-    const out: string[] = []
     try {
-      for (const { d, s } of pending) {
-        try {
-          const r = await adminJson<{ notice?: string; sheetNotice?: string }>(adminKey, "/api/admin/chefs", { body: { action: "notify_changes", order_id: s.id } })
-          out.push(`${md(d.date)} ${s.time} ${s.name}：${[r.notice, r.sheetNotice].filter(Boolean).join("；") || "已通知"}`)
-        } catch (e) {
-          out.push(`${md(d.date)} ${s.time} ${s.name}：没发出去（${e instanceof Error ? e.message : "出错了"}）`)
-        }
-      }
-      void tell({ title: "改动已通知", message: out.join("\n") })
+      const r = await adminJson<{ lines?: string[] }>(adminKey, "/api/admin/chefs", { body: { action: "notify_batch", order_ids: pending.map(({ s }) => s.id) } })
+      void tell({ title: "改动已通知", message: (r.lines ?? []).join("\n") || "没有要发的" })
+    } catch (e) {
+      void tell({ title: "没发出去", message: e instanceof Error ? e.message : "出错了" })
     } finally {
       await loadAll()
       setBusy(false)

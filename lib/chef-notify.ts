@@ -458,6 +458,25 @@ export async function sendSheetsToNewTeam(
   }
 }
 
+// ---- one text per chef for a batch of board changes (owner 2026-12-24) --------------------
+// 「我们这种调排班导致发的短信太多，让这个厨师变得很混乱」: the share board's 通知改动 used to text per
+// party - a chef moved off one party and onto another got two or three texts. Now the board's changes go
+// out as one text per chef: the parties he is new on (with each sheet's link) and the ones he is off.
+
+export type BatchAdded = { party: PartyRef; url: string }
+export type BatchOff = { party: PartyRef; cancelled: boolean; hadSheet: boolean }
+
+/** The one text a chef gets for a batch: new parties first, then the ones he is off, each by start time. */
+export function batchNoticeText(added: BatchAdded[], off: BatchOff[]): string {
+  const byStart = (a: { party: PartyRef }, b: { party: PartyRef }) => (a.party.event_start ?? "").localeCompare(b.party.event_start ?? "")
+  const lines = ["Real Hibachi 排班有变动，以这条短信为准："]
+  for (const a of [...added].sort(byStart)) lines.push(`新加：${partyLabelZh(a.party)}，备料单：${a.url}`)
+  for (const o of [...off].sort(byStart)) {
+    lines.push(`不用去了：${partyLabelZh(o.party)}${o.cancelled ? "（派对取消了）" : ""}${o.hadSheet ? "，之前那张备料单作废" : ""}。`)
+  }
+  return lines.join("\n")
+}
+
 /** "没存手机号" for the errors a person can act on; anything else as it came, short. */
 export function sheetSendErrorZh(error: string | null | undefined): string {
   const e = String(error ?? "").trim()

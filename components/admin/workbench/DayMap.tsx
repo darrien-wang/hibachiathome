@@ -12,6 +12,7 @@ import { fullStockSheetHtml } from "@/lib/full-stock-sheet"
 import { addDaysYmd } from "@/lib/customers"
 import { dayMapTitle } from "@/lib/outsourced"
 import { apprenticeLabel, apprenticeSeats, type Apprentice } from "@/lib/apprentices"
+import { notifyPreviewLines } from "@/lib/notify-preview"
 
 // 一天几场摆到地图上，并算出最少要几个师傅、谁接谁（老板 2026-09-29）。
 // 排班规则照的是他们人工的算法，见 lib/dispatch.ts。
@@ -493,33 +494,22 @@ export function DayMap({ adminKey, date, onClose, onOpenOrder }: { adminKey: str
     const ok = await askConfirm({
       title: "通知改动",
       message: [
-        ...pendingStops.map((s) =>
-          [
-            `${s.time} ${s.name}：`,
-            s.pending!.add.length ? `发备料单给 ${namesOf(s.pending!.add)}` : "",
-            s.pending!.add.length && s.pending!.remove.length ? "；" : "",
-            s.pending!.remove.length ? `告诉 ${namesOf(s.pending!.remove)} 不用去了（他的备料单作废）` : "",
-          ].join(""),
+        ...notifyPreviewLines(
+          pendingStops.map((s) => ({ label: `${s.time} ${s.name.split(/\s+/)[0]}`, add: s.pending!.add, remove: s.pending!.remove })),
+          (id) => namesOf([id]),
         ),
         "",
-        "都从 213 线发短信。",
+        "每位师傅只收一条短信（从 213 线发），新加的单带备料单链接，不用去的单旧链接作废。",
       ].join("\n"),
       okLabel: "发送",
     })
     if (!ok) return
     setNotifying(true)
-    const out: string[] = []
     try {
-      for (const s of pendingStops) {
-        try {
-          const r = await adminJson<{ notice?: string; sheetNotice?: string }>(adminKey, "/api/admin/chefs", { body: { action: "notify_changes", order_id: s.id } })
-          const said = [r.notice, r.sheetNotice].filter(Boolean).join("；")
-          out.push(`${s.time} ${s.name}：${said || "已通知"}`)
-        } catch (e) {
-          out.push(`${s.time} ${s.name}：没发出去（${e instanceof Error ? e.message : "出错了"}）`)
-        }
-      }
-      void tell({ title: "改动已通知", message: out.join("\n") })
+      const r = await adminJson<{ lines?: string[] }>(adminKey, "/api/admin/chefs", { body: { action: "notify_batch", order_ids: pendingStops.map((s) => s.id) } })
+      void tell({ title: "改动已通知", message: (r.lines ?? []).join("\n") || "没有要发的" })
+    } catch (e) {
+      void tell({ title: "没发出去", message: e instanceof Error ? e.message : "出错了" })
     } finally {
       await load()
       setNotifying(false)
