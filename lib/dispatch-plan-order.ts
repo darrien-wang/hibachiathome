@@ -40,15 +40,15 @@ export type OrderStaffingCounts = { cooks: number; helpers: number }
 
 /**
  * The staffing lint for one order: plan vs who is assigned, blocking inside 72 h of the party.
- * An apprentice placeholder on the order (lib/apprentices.ts) counts as a helper: no grill, so a plan of
- * two chefs with one cook and an apprentice still asks for a second chef.
+ * An apprentice placeholder on the order (lib/apprentices.ts) fills a chef's seat once at least one chef is
+ * on: the chef brings the extra grill (owner 2026-12-24, replacing the 12-18 "an apprentice has no grill").
  */
 export function lintOrderStaffing(o: OrderForPlan, counts: OrderStaffingCounts, now: Date = new Date()): LintIssue[] {
   return lintStaffing({
     plan: planForOrder(o),
     heads: orderPaidHeads(o),
-    cooks: counts.cooks,
-    helpers: counts.helpers + apprenticesOf(o.dispatch_plan).length,
+    cooks: counts.cooks + (counts.cooks > 0 ? apprenticesOf(o.dispatch_plan).length : 0),
+    helpers: counts.helpers,
     hoursToParty: hoursToParty(o.event_start, now),
   })
 }

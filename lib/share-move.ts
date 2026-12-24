@@ -7,7 +7,7 @@
 // 拖满的话迟到超过"极限"（设置里 late_limit，默认 60 分）就算接不上。
 
 import { chainLinks, TABLES_EXTRA_MINUTES, type DispatchParams } from "@/lib/dispatch"
-import type { Apprentice } from "@/lib/apprentices"
+import { apprenticeSeats, type Apprentice } from "@/lib/apprentices"
 
 export type BoardStop = {
   id: string
@@ -59,7 +59,8 @@ export function offHolders(day: BoardDay, s: BoardStop): string[] {
 }
 /** 这单还缺几位（不可派的人占的位置算缺）。 */
 export function shortOf(day: BoardDay, s: BoardStop): number {
-  return Math.max(1, s.plan.chefs) - (s.chefIds.length - offHolders(day, s).length)
+  const on = s.chefIds.length - offHolders(day, s).length
+  return Math.max(1, s.plan.chefs) - on - apprenticeSeats(s.apprentices, on)
 }
 
 /** from / to 是师傅 id；null = 未派那一行。 */

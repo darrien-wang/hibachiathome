@@ -11,7 +11,7 @@ import { coolerSheetHtml, type CoolerParty } from "@/lib/cooler-sheet"
 import { fullStockSheetHtml } from "@/lib/full-stock-sheet"
 import { addDaysYmd } from "@/lib/customers"
 import { dayMapTitle } from "@/lib/outsourced"
-import { apprenticeLabel, type Apprentice } from "@/lib/apprentices"
+import { apprenticeLabel, apprenticeSeats, type Apprentice } from "@/lib/apprentices"
 
 // 一天几场摆到地图上，并算出最少要几个师傅、谁接谁（老板 2026-09-29）。
 // 排班规则照的是他们人工的算法，见 lib/dispatch.ts。
@@ -909,7 +909,7 @@ ${s.difficulty.note}` : ""}` : "还没打难度分，点一下打"}
                               ) : null}
                             </div>
                           ) : null}
-                          {s.plan && teamOf(s.id).length < s.plan.chefs ? <span style={{ color: "var(--color-accent-700)", fontWeight: 700 }}> · 要 {s.plan.chefs} 位师傅，已派 {teamOf(s.id).length}</span> : null}
+                          {s.plan && teamOf(s.id).length + apprenticeSeats(s.apprentices, teamOf(s.id).length) < s.plan.chefs ? <span style={{ color: "var(--color-accent-700)", fontWeight: 700 }}> · 要 {s.plan.chefs} 位师傅，已派 {teamOf(s.id).length}{s.apprentices?.length && teamOf(s.id).length ? ` + ${s.apprentices.length} 学徒` : ""}</span> : null}
                           {/* 两位以上师傅的单会出现在好几行：一位从上一场接过来，另一位直接到。写明是同一场，不是重复 */}
                           {(() => {
                             const others = rows.filter((r, rj) => rj !== ci && r.chain.includes(id)).map(rowLabel)

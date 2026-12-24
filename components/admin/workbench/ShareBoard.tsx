@@ -9,7 +9,7 @@ import { headsText } from "@/lib/party-heads"
 import { hoursToParty } from "@/lib/dispatch-plan-order"
 import { ROTATION, TARGET_CHEFS, TARGET_MAX, TARGET_MIN } from "@/lib/chef-share"
 import { boardRows, checkGroupMove, headsAfter, headsOf, offHolders, shortOf, teamsAfterGroup, unassignedGroups, weekHeads, type BoardChef, type BoardDay, type BoardStop, type GroupMove, type MoveCheck } from "@/lib/share-move"
-import { apprenticesInCell, MAX_APPRENTICES } from "@/lib/apprentices"
+import { apprenticeSeats, apprenticesInCell, MAX_APPRENTICES } from "@/lib/apprentices"
 
 // 份额页 · 拖单调人数（老板 2026-11-14「能够简单的分配每周的总人数，自主的给某些师傅加单和减单」）。
 //
@@ -257,7 +257,7 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
   const card = (s: BoardStop, chef: string | null, date: string) => {
     const share = chef === null ? s.guests : headsOf(s, chef)
     const d0 = days[date]
-    const short = d0 ? shortOf(d0, s) : Math.max(1, s.plan.chefs) - s.chefIds.length
+    const short = d0 ? shortOf(d0, s) : Math.max(1, s.plan.chefs) - s.chefIds.length - apprenticeSeats(s.apprentices, s.chefIds.length)
     const replaces = chef === null && d0 ? offHolders(d0, s) : []
     const picked = !!drag && !drag.group && drag.orderIds[0] === s.id && drag.from === chef
     const cellApprentices = apprenticesInCell(s.apprentices ?? [], s.chefIds, chef)

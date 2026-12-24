@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs"
 
 import { effectivePlan, normalizeDispatchPlan, rulePlan } from "../lib/dispatch-plan"
 import { lintOrderStaffing, planForOrder } from "../lib/dispatch-plan-order"
-import { headsOf, weekHeads, type BoardDay, type BoardStop } from "../lib/share-move"
+import { headsOf, shortOf, weekHeads, type BoardDay, type BoardStop } from "../lib/share-move"
 import { keepOutsourcedMark, outsourcedMark, withOutsourcedMark, type OutsourcedMark } from "../lib/outsourced"
 import {
   APPRENTICE_DEFAULT_NAME,
@@ -146,14 +146,17 @@ test("heads · the share board's heads never count an apprentice", () => {
   assert.deepEqual([...weekHeads([day(withApp)]).entries()], [...weekHeads([day(stop)]).entries()])
 })
 
-test("lint · an apprentice has no grill: two chefs planned, one cooking + an apprentice still asks for a chef", () => {
+test("lint · an apprentice fills a chef's seat (owner 2026-12-24): two planned, one cooking + an apprentice is enough", () => {
   const party = { guest_adult_count: 40, guest_child_count: 0, event_start: "2027-03-01T19:00:00+00:00", invoice_data: null }
   const two = { chefs: 2, grills: 2, source: "owner", stations_note: null, heads: 40, set_by: "workbench:owner", set_at: AT }
   const plain = lintOrderStaffing({ ...party, dispatch_plan: two }, { cooks: 1, helpers: 0 }).map((x) => x.code)
   const withApp = lintOrderStaffing({ ...party, dispatch_plan: { ...two, apprentices: [{ name: "A", with: CHEF_A }] } }, { cooks: 1, helpers: 0 }).map((x) => x.code)
   assert.ok(plain.includes("chefs_short"))
-  assert.ok(withApp.includes("second_cook_missing"))
+  assert.ok(!withApp.includes("second_cook_missing"))
   assert.ok(!withApp.includes("chefs_short"))
+  // No chef on the order: an apprentice alone fills nothing.
+  const alone = lintOrderStaffing({ ...party, dispatch_plan: { ...two, apprentices: [{ name: "A", with: null }] } }, { cooks: 0, helpers: 0 }).map((x) => x.code)
+  assert.ok(alone.includes("chefs_short"))
   // One chef planned and cooking: an apprentice adds no issue of its own.
   const solo = { chefs: 1, grills: 1, source: "owner", stations_note: null, heads: 25, set_by: "workbench:owner", set_at: AT }
   const small = { ...party, guest_adult_count: 25 }
@@ -161,6 +164,16 @@ test("lint · an apprentice has no grill: two chefs planned, one cooking + an ap
     lintOrderStaffing({ ...small, dispatch_plan: { ...solo, apprentices: [{ name: "A", with: CHEF_A }] } }, { cooks: 1, helpers: 0 }),
     lintOrderStaffing({ ...small, dispatch_plan: solo }, { cooks: 1, helpers: 0 }),
   )
+})
+
+test("board · an apprentice takes a chef's seat: a two-chef order with one chef + an apprentice is not short", () => {
+  const stop: BoardStop = { id: "o1", name: "P", address: "", time: "5:00 PM", startMin: 1020, guests: 26, tables: false, plan: { chefs: 2 }, difficulty: null, chefIds: [CHEF_A] }
+  const day = (s: BoardStop): BoardDay => ({ date: "2026-12-25", stops: [s], drive: [[0]], params: { busyMin: 90, busyMax: 120, arriveEarly: 10, lateOk: 15, lateLimit: 60 } })
+  assert.equal(shortOf(day(stop), stop), 1)
+  const withApp: BoardStop = { ...stop, apprentices: [one("学徒", CHEF_A)] }
+  assert.equal(shortOf(day(withApp), withApp), 0)
+  const nobody: BoardStop = { ...withApp, chefIds: [] }
+  assert.equal(shortOf(day(nobody), nobody), 2)
 })
 
 // The writers live in route handlers and scripts that need a database: check the source says what it must.

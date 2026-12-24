@@ -25,6 +25,14 @@ export type Apprentice = {
   by: string | null
 }
 
+/**
+ * 学徒顶一个师傅位（老板 2026-12-24：「带了学徒 就不需要一定要个师傅了」「steven 带两台灶 然后带个学徒」）：
+ * 师傅多带一台灶，学徒站那台。至少得有一位师傅在，学徒才算数。
+ */
+export function apprenticeSeats(apprentices: readonly unknown[] | undefined, chefsOn: number): number {
+  return chefsOn > 0 ? (apprentices?.length ?? 0) : 0
+}
+
 export const APPRENTICE_DEFAULT_NAME = "学徒"
 /** 一单最多挂几个（和 MAX_CHEFS 一样多）。 */
 export const MAX_APPRENTICES = 6
