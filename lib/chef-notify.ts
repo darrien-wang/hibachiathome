@@ -203,6 +203,23 @@ export function teamNeedingSheet(team: string[], links: SheetLink[]): string[] {
  * tells "you don't have to go". Only a link that reached them counts - one who never got the
  * sheet has nothing to be told.
  */
+export type SheetState = "seen" | "sent" | "stale"
+/**
+ * Where each person on the team stands with this party's prep sheet (owner 2026-12-24「我现在有些时候不知道
+ * 哪些单已经发了短信，哪些单没发短信，能不能标个颜色」): "seen" = it reached him and he opened it since,
+ * "sent" = it reached him, not opened since, "stale" = the order changed after and he has not been told.
+ * Someone with no live link that reached him is left out: not sent.
+ */
+export function sheetStates(team: string[], links: SheetLink[]): Record<string, SheetState> {
+  const out: Record<string, SheetState> = {}
+  for (const id of new Set(team)) {
+    const live = links.filter((l) => l.staff_member_id === id && !l.revoked_at && sheetReachedChef(l))
+    if (!live.length) continue
+    out[id] = live.some((l) => l.stale) ? "stale" : live.some((l) => openedSinceSent(l)) ? "seen" : "sent"
+  }
+  return out
+}
+
 export function staleHolders(team: string[], links: SheetLink[]): string[] {
   const on = new Set(team)
   return [...new Set(links.filter((l) => l.staff_member_id && !l.revoked_at && sheetReachedChef(l) && !on.has(l.staff_member_id)).map((l) => l.staff_member_id as string))]

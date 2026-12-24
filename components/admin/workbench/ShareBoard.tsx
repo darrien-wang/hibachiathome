@@ -31,6 +31,16 @@ type DayResp = BoardDay & {
 }
 
 /** 这天按哪版路线成组：日历地图里定下来的那版，没定就是"稳妥" */
+// 备料单短信发没发（老板 2026-12-24「我现在有些时候不知道哪些单已经发了短信，哪些单没发短信，能不能标个颜色」）：
+// 绿 = 发了（看过写「已看」），黄 = 还没发，红 = 发过以后单子改了还没通知。派对开始了、未派那行不上色。
+const SHEET_LOOK = {
+  seen: { bg: "#e6f4ea", edge: "#2e7d32", text: "已看", ink: "#1b5e20" },
+  sent: { bg: "#e6f4ea", edge: "#2e7d32", text: "已发", ink: "#1b5e20" },
+  none: { bg: "#fff4dc", edge: "#d99a00", text: "未发", ink: "#8a5a00" },
+  stale: { bg: "var(--color-accent-100)", edge: "var(--color-accent)", text: "改了没通知", ink: "var(--color-accent-700)" },
+} as const
+const sheetLook = (s: BoardStop, chef: string | null) => (chef === null || !s.sheet ? null : SHEET_LOOK[s.sheet[chef] ?? "none"])
+
 const chainsOf = (d: DayResp): string[][] => (d.plans?.find((p) => p.key === d.dayPlan?.chosenKey) ?? d.plans?.find((p) => p.key === "safe") ?? d.plans?.[0])?.chains ?? []
 
 type Drag = { orderIds: string[]; from: string | null; date: string; group: boolean }
@@ -262,6 +272,7 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
     const picked = !!drag && !drag.group && drag.orderIds[0] === s.id && drag.from === chef
     const cellApprentices = apprenticesInCell(s.apprentices ?? [], s.chefIds, chef)
     const apprenticeText = (a: { name: string }) => (a.name === "学徒" ? "学徒" : `学徒 ${a.name}`)
+    const look = sheetLook(s, chef)
     const smallBtn = { minHeight: 30, border: "1px solid var(--color-accent)", background: "var(--color-surface)", color: "var(--color-accent-700)", font: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer" } as const
     return (
       <div
@@ -291,7 +302,8 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
         title={`${s.time} ${s.name} · ${s.address}\n双击打开订单`}
         style={{
           border: picked ? "2px solid var(--color-accent)" : "1px solid var(--color-line)",
-          background: "var(--color-bg)",
+          ...(look ? { borderLeft: `4px solid ${look.edge}` } : {}),
+          background: look ? look.bg : "var(--color-bg)",
           padding: "3px 5px",
           fontSize: 12,
           lineHeight: 1.3,
@@ -308,6 +320,7 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
           {s.difficulty && s.difficulty.score >= 3 ? <span style={{ color: s.difficulty.score >= 4 ? "var(--color-accent)" : undefined }}> · 难{s.difficulty.score}</span> : null}
           {chef === null && s.chefIds.length > 0 ? <span style={{ color: "var(--color-accent)" }}> · 缺{short}</span> : null}
           {replaces.length ? <span style={{ color: "var(--color-accent)" }}> · 替 {replaces.map(nameOf).join("、")}</span> : null}
+          {look ? <span style={{ color: look.ink, fontWeight: 700 }}> · {look.text}</span> : null}
         </div>
         {cellApprentices.length ? (
           <div title="学徒占位：不算人头、不拿工钱、不进结算" style={{ color: "var(--color-neutral-600)", fontSize: 11.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -494,6 +507,16 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
             通知改动{pending.length ? ` · ${pending.length} 单` : ""}
           </button>
         </span>
+      </div>
+      <div style={{ fontSize: 12, color: "var(--color-neutral-600)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", margin: "4px 0" }}>
+        <span>备料单短信：</span>
+        {(["sent", "none", "stale"] as const).map((k) => (
+          <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+            <span style={{ width: 14, height: 12, background: SHEET_LOOK[k].bg, borderLeft: `4px solid ${SHEET_LOOK[k].edge}`, display: "inline-block" }} />
+            {k === "sent" ? "已发 / 已看" : SHEET_LOOK[k].text}
+          </span>
+        ))}
+        <span>· 开始了的单不标</span>
       </div>
       {!only && off.length + idleTemps.length > 0 ? (
         <div style={{ fontSize: 12, color: "var(--color-neutral-600)", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>

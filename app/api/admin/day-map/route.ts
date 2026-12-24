@@ -11,7 +11,7 @@ import { emptyMatrix, googleMatrix, osrmMatrix, ptInstantMs, type Matrix } from 
 import { geocode } from "@/lib/travel-distance"
 import { getWorkbenchSettings } from "@/lib/workbench-settings"
 import { orderPaidHeads, planForOrder } from "@/lib/dispatch-plan-order"
-import { staleHolders, teamNeedingSheet, type SheetLink } from "@/lib/chef-notify"
+import { sheetStates, staleHolders, teamNeedingSheet, type SheetLink } from "@/lib/chef-notify"
 import { wallToInstant } from "@/lib/first-response"
 import { outsourcedMark, partnerInvoiceUrl, splitOutsourced } from "@/lib/outsourced"
 import { shareFractions } from "@/lib/guest-share"
@@ -292,7 +292,7 @@ export async function GET(request: NextRequest) {
       ? supabase.from("order_staff_assignments").select("order_id, staff_member_id, assignment_role, guest_share, pay_fixed_cents").in("order_id", rows.map((r) => r.id)).in("assignment_status", ACTIVE)
       : Promise.resolve({ data: [] as AsgRow[] }),
     rows.length
-      ? supabase.from("chef_sheet_links").select("order_id, staff_member_id, sent_via, first_opened_at, revoked_at, stale").in("order_id", rows.map((r) => r.id))
+      ? supabase.from("chef_sheet_links").select("order_id, staff_member_id, sent_via, first_opened_at, last_opened_at, sent_at, revoked_at, stale").in("order_id", rows.map((r) => r.id))
       : Promise.resolve({ data: [] as Array<SheetLink & { order_id: string }> }),
     supabase.from("staff_members").select("id, display_name, full_name, status, is_bookable, role").neq("status", "deleted").order("display_name", { ascending: true }),
   ])
@@ -342,6 +342,12 @@ export async function GET(request: NextRequest) {
     const links = linksOf.get(id) ?? []
     return { add: teamNeedingSheet(team, links), remove: staleHolders(team, links) }
   }
+  // 份额页按这个给每格上色：发了 / 看了 / 改了没通知；不在里面 = 没发。派对开始了就不标。
+  const sheetOf = (id: string) => {
+    const st = startOf.get(id) ?? NaN
+    if (Number.isFinite(st) && st <= Date.now()) return undefined
+    return sheetStates([...(chefIdsOf.get(id) ?? []), ...(helperIdsOf.get(id) ?? [])], linksOf.get(id) ?? [])
+  }
 
   // 三个方案各存各的人（老板 2026-11-13「这三个tab 数据之间不能串 而且要保存我最终选择的路线」）。
   const { data: dayPlanRow } = await supabase.from("dispatch_day_plans").select("chosen_key, drafts, saved_at, saved_by").eq("day", date).maybeSingle()
@@ -390,7 +396,7 @@ export async function GET(request: NextRequest) {
     date,
     dayPlan,
     partners: ((partnerRows ?? []) as Array<{ id: string; name: string; active: boolean }>).map((p) => ({ id: p.id, name: p.name, active: p.active })),
-    stops: stops.map((s) => ({ ...s, chefIds: chefIdsOf.get(s.id) ?? [], helperIds: helperIdsOf.get(s.id) ?? [], pending: pendingOf(s.id), ...(sharesOf.has(s.id) ? { shares: sharesOf.get(s.id) } : {}) })),
+    stops: stops.map((s) => ({ ...s, chefIds: chefIdsOf.get(s.id) ?? [], helperIds: helperIdsOf.get(s.id) ?? [], pending: pendingOf(s.id), sheet: sheetOf(s.id), ...(sharesOf.has(s.id) ? { shares: sharesOf.get(s.id) } : {}) })),
     // 外包的单：开场先后，带给合作方的 invoice 链接（lib/outsourced.ts）。还挂着的名单（外包后又派上的不会有，
     // 派单接口拦着）和欠的通知照样算。
     outsourced: outsourced.map((r) => {

@@ -27,6 +27,8 @@ export type BoardStop = {
   helperIds?: string[]
   /** 排班上悄悄改过、还欠的通知（day-map 接口现算）。 */
   pending?: { add: string[]; remove: string[] }
+  /** 每位师傅备料单到哪一步（day-map 接口现算，lib/chef-notify sheetStates）：不在里面 = 没发；整项没有 = 派对已开始，不标。 */
+  sheet?: Record<string, "seen" | "sent" | "stale">
   /**
    * 派工上记了和平分不一样的人头（老板 2026-12-15 Steven / Sisi 26 / 15，lib/guest-share.ts）：
    * 师傅 id → 占几成（0–1）。平分的单没有这一项。
