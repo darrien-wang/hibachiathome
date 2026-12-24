@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { fullAmount, fullLines, fullServings, fullStockSheetHtml } from "../lib/full-stock-sheet"
+import { fullAmount, fullLines, fullServings, fullStockSheetHtml, swapNote } from "../lib/full-stock-sheet"
 import type { CoolerParty } from "../lib/cooler-sheet"
 
 // 全量备货单（老板 2026-11-27「当天应该有的所有东西」「避免当天临时少东西」）。
@@ -74,4 +74,13 @@ test("几天合成一张（老板 2026-12-24）：标题写两天，两天的量
   assert.match(html, /12 月 24 日 星期四 – 12 月 25 日 星期五（2 天）/)
   assert.match(html, /共 2 场 · 20 位大人/)
   assert.match(html, /8 lb/)
+})
+
+test("西葫芦和西兰花按时价互换，写两样合计（老板 2026-12-24）", () => {
+  const p = party([{ id: "mixed_vege", label: "蔬菜合计", qty: 78, unit: "oz", group: "produce" }])
+  const veg = fullLines([p]).find((s) => s.title === "蔬菜、鸡蛋、沙拉")!
+  const note = swapNote(veg.items)
+  assert.ok(note && /两样加起来差不多 4\.\d lb/.test(note), note ?? "")
+  assert.match(fullStockSheetHtml("2026-12-24", [p]), /西葫芦和西兰花可以互换/)
+  assert.equal(swapNote([]), null)
 })

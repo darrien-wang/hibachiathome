@@ -57,6 +57,17 @@ export function fullServings(it: Pick<PrepItem, "id" | "qty" | "unit" | "group" 
   return per ? Math.round(it.qty / per) : null
 }
 
+/**
+ * 西葫芦和西兰花按时价互换（老板 2026-12-24「这两个可以自由调整，根据时价，哪个便宜哪个多买点」「总量差不多就行」）：
+ * 两样各一行照常列，下面加一句合计。只有一样时不写。
+ */
+const SWAP_IDS = ["zucchini", "broccoli"]
+export function swapNote(items: PrepItem[]): string | null {
+  const two = items.filter((i) => SWAP_IDS.includes(i.id))
+  if (two.length < 2) return null
+  return `西葫芦和西兰花可以互换：看当天价钱，哪个便宜多买哪个，两样加起来差不多 ${lb(two.reduce((n, i) => n + i.qty, 0))} 就行`
+}
+
 /** 勾上的几场合在一起的全部用料，按纸上的分区排好。 */
 export function fullLines(parties: CoolerParty[]): Array<{ title: string; items: PrepItem[] }> {
   const all = aggregatePrep(parties.flatMap((p) => p.items ?? [])).flatMap((i) => (i.id === "mixed_vege" ? splitVeg(i) : [i]))
@@ -82,7 +93,7 @@ export function fullStockSheetHtml(ymd: string | string[], parties: CoolerParty[
       (s) =>
         `<div class="sec"><h2>${esc(s.title)}</h2><table>${s.items
           .map((i) => `<tr><td class="box"><span></span></td><td class="name">${esc(i.label)}${i.group === "custom" && i.alt ? `<small>${esc(i.alt)}</small>` : fullServings(i) !== null ? `<small>够 ${fullServings(i)} 份</small>` : ""}</td><td class="amt">${esc(fullAmount(i))}</td></tr>`)
-          .join("")}</table></div>`,
+          .join("")}</table>${swapNote(s.items) ? `<div class="swap">${esc(swapNote(s.items) as string)}</div>` : ""}</div>`,
     )
     .join("")
   const title = `全量备货单 ${days}${who ? ` · ${who}` : ""}`
@@ -118,6 +129,7 @@ td.name small{display:block;font-size:15px;font-weight:500;color:#333;line-heigh
 td.amt{font-size:28px;font-weight:900;text-align:right;white-space:nowrap;width:170px}
 tr{break-inside:avoid;page-break-inside:avoid}
 h2{break-after:avoid;page-break-after:avoid}
+.swap{margin:4px 0 0;padding:4px 10px;border:3px dashed #000;font-size:18px;font-weight:700}
 footer{margin-top:6px;font-size:18px;font-weight:600;text-align:center}
 footer .hint{font-weight:500;margin-top:4px}
 @media print{.bar{display:none}.page{padding:0}@page{size:letter;margin:10mm}}

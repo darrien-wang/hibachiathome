@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { zhDate, type CoolerParty } from "@/lib/cooler-sheet"
-import { fullAmount, fullLines, fullServings, fullStockDays, fullStockSheetHtml } from "@/lib/full-stock-sheet"
+import { fullAmount, fullLines, fullServings, fullStockDays, fullStockSheetHtml, swapNote } from "@/lib/full-stock-sheet"
 
 // 后勤采购页（/tools/buy?t=…，老板 2026-12-24「有没有一个专门的页面，给后勤人员采购看 他能够随时请求更新」）。
 // 选从哪天起、连续几天，列这几天一共要用的全部东西；和工作台「全量单」同一套算法，只写 lb 和 each。
@@ -135,6 +135,7 @@ export function BuyList() {
               )
             })}
           </div>
+          {swapNote(s.items) ? <div style={{ marginTop: 4, padding: "6px 10px", border: "2px dashed #000", borderRadius: 6, fontSize: 14, fontWeight: 700 }}>{swapNote(s.items)}</div> : null}
         </div>
       ))}
 
