@@ -65,7 +65,15 @@ export function fullLines(parties: CoolerParty[]): Array<{ title: string; items:
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string)
 
-export function fullStockSheetHtml(ymd: string, parties: CoolerParty[], who?: string | null): string {
+/** 几天合成一张时标题怎么写（老板 2026-12-24「一次生成两天的」「多天 不只是第二天」）：一天就是那天，几天写头尾和天数。 */
+export function fullStockDays(ymd: string | string[]): string {
+  const list = [...new Set(Array.isArray(ymd) ? ymd : [ymd])].sort()
+  if (list.length <= 1) return zhDate(list[0] ?? "")
+  return `${zhDate(list[0])} – ${zhDate(list[list.length - 1])}（${list.length} 天）`
+}
+
+export function fullStockSheetHtml(ymd: string | string[], parties: CoolerParty[], who?: string | null): string {
+  const days = fullStockDays(ymd)
   const adults = parties.reduce((n, p) => n + p.adults, 0)
   const kids = parties.reduce((n, p) => n + p.kids, 0)
   const unknown = parties.filter((p) => !p.menuKnown)
@@ -77,11 +85,11 @@ export function fullStockSheetHtml(ymd: string, parties: CoolerParty[], who?: st
           .join("")}</table></div>`,
     )
     .join("")
-  const title = `全量备货单 ${zhDate(ymd)}${who ? ` · ${who}` : ""}`
+  const title = `全量备货单 ${days}${who ? ` · ${who}` : ""}`
   const page = parties.length
     ? `<section class="page">
 <header>
-  <div class="meta"><div class="day">全量备货单 · ${esc(zhDate(ymd))}</div><div>共 ${parties.length} 场 · ${adults} 位大人${kids ? `、${kids} 位小孩` : ""}${who ? ` · ${esc(who)}` : ""}</div></div>
+  <div class="meta"><div class="day">全量备货单 · ${esc(days)}</div><div>共 ${parties.length} 场 · ${adults} 位大人${kids ? `、${kids} 位小孩` : ""}${who ? ` · ${esc(who)}` : ""}</div></div>
 </header>
 <div class="warn">这几场一共要用的全部东西。对着冰箱和货架一样一样看，够了打勾，不够的马上补。</div>
 ${unknown.length ? `<div class="warn">有 ${unknown.length} 场菜还没定，那几场的肉和海鲜没算进去。</div>` : ""}

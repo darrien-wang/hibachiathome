@@ -9,6 +9,7 @@ import { headsText } from "@/lib/party-heads"
 import { TileMap } from "@/components/schedule/TileMap"
 import { coolerSheetHtml, type CoolerParty } from "@/lib/cooler-sheet"
 import { fullStockSheetHtml } from "@/lib/full-stock-sheet"
+import { addDaysYmd } from "@/lib/customers"
 import { dayMapTitle } from "@/lib/outsourced"
 import { apprenticeLabel, type Apprentice } from "@/lib/apprentices"
 
@@ -177,6 +178,35 @@ export function DayMap({ adminKey, date, onClose, onOpenOrder }: { adminKey: str
       w.document.close()
     } else {
       window.location.assign(URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" })))
+    }
+  }
+  // 几天合成一张全量单（老板 2026-12-24「下次能够在页面上有按钮能够一次生成两天的 而不是每次要靠对话」「多天 不只是第二天」）：
+  // 从这一天起连续 N 天。这一天按上面勾的场，后面几天的单全部算上。窗口先开好再去读，免得读完再开被浏览器拦掉。
+  const [multiDays, setMultiDays] = useState(2)
+  const [multiBusy, setMultiBusy] = useState(false)
+  const printFullMultiDay = async () => {
+    const w = window.open("", "_blank")
+    if (w) w.document.write('<p style="font:20px sans-serif;padding:20px">读取后面几天的单…</p>')
+    setMultiBusy(true)
+    try {
+      const later = Array.from({ length: multiDays - 1 }, (_, i) => addDaysYmd(date, i + 1))
+      const rows = await Promise.all(
+        later.map((d) => adminJson<{ orders: Array<{ cooler?: CoolerParty }> }>(adminKey, `/api/admin/prep?date=${d}`)),
+      )
+      const rest = rows.flatMap((r) => r.orders.map((o) => o.cooler).filter((c): c is CoolerParty => !!c))
+      const html = fullStockSheetHtml([date, ...later], [...coolersPicked, ...rest])
+      if (w) {
+        w.document.open()
+        w.document.write(html)
+        w.document.close()
+      } else {
+        window.location.assign(URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" })))
+      }
+    } catch (e) {
+      w?.close()
+      void tell({ title: "后面几天的单没读到", message: e instanceof Error ? e.message : String(e) })
+    } finally {
+      setMultiBusy(false)
     }
   }
   // 默认看最稳的那版：冒不冒险得是老板自己点过去看的，不是打开就替他选好。
@@ -1015,6 +1045,18 @@ ${s.difficulty.note}` : ""}` : "还没打难度分，点一下打"}
                     <button type="button" className="btn btn-secondary btn-sm" disabled={!coolersPicked.length} onClick={() => printCoolers(coolersPicked, undefined, true)} title="勾上的几场要用的全部东西：肉海鲜、菜蛋沙拉、前菜面、饭和酱、订单另加的、桌椅装备">
                       全量单（{coolersPicked.length} 场）
                     </button>
+                    <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
+                      <select value={multiDays} onChange={(e) => setMultiDays(Number(e.target.value))} aria-label="连续几天" style={{ fontSize: 13, padding: "2px 4px" }}>
+                        {[2, 3, 4, 5, 6, 7].map((n) => (
+                          <option key={n} value={n}>
+                            {n} 天（到 {Number(addDaysYmd(date, n - 1).slice(5, 7))}/{Number(addDaysYmd(date, n - 1).slice(8, 10))}）
+                          </option>
+                        ))}
+                      </select>
+                      <button type="button" className="btn btn-secondary btn-sm" disabled={multiBusy} onClick={() => void printFullMultiDay()} title="从这一天起连续几天：这一天勾上的几场，加上后面几天的全部单，合成一张全量单">
+                        {multiBusy ? "读取中…" : "多天全量单"}
+                      </button>
+                    </span>
                   </div>
                 ) : null}
               </div>

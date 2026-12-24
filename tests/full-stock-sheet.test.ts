@@ -66,3 +66,12 @@ test("菜单没定的场提示肉没算进去", () => {
   const html = fullStockSheetHtml("2026-11-28", [party([], false)])
   assert.match(html, /有 1 场菜还没定/)
 })
+
+test("几天合成一张（老板 2026-12-24）：标题写两天，两天的量相加", () => {
+  const a = party([{ id: "steak", label: "Steak 牛排", qty: 80, unit: "oz", group: "protein" }])
+  const b = party([{ id: "steak", label: "Steak 牛排", qty: 48, unit: "oz", group: "protein" }])
+  const html = fullStockSheetHtml(["2026-12-24", "2026-12-25"], [a, b])
+  assert.match(html, /12 月 24 日 星期四 – 12 月 25 日 星期五（2 天）/)
+  assert.match(html, /共 2 场 · 20 位大人/)
+  assert.match(html, /8 lb/)
+})
