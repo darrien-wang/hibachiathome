@@ -76,7 +76,7 @@
 
 - **包含**：每位成人选 2 种蛋白（chicken / steak / shrimp / salmon / tofu）+ 炒饭 + 烤蔬菜 + 姜汁沙拉 + 现场表演；小孩半份。
 - **份量**（报份量时必须带 "each guest picks 2"，否则客人以为三样都给）：`Each guest picks 2 - chicken 5 oz, steak 4.5 oz, shrimp 5 jumbo (tail-off), salmon 4 oz.` scallops 4 oz、filet 4.5 oz、lobster tail 4-5 oz（老板 12-24：口径改成 4 到 5 盎司，不写死 5 oz；12-02 的「lobster 是 5oz的」作废。对客写 `lobster tail 4-5 oz`）。
-- **牛肉**：标准牛排是 Costco 的 USDA Choice top sirloin，不冷冻、前一天买；问产地答 `Costco's beef in California comes mostly from Harris Ranch in the Central Valley.` 虾是冷冻袋装的（问了照实说）。
+- **牛肉**：标准牛排是 Costco 的 USDA Choice top sirloin，不冷冻、前一天买；问产地答 `Costco's beef in California comes mostly from Harris Ranch in the Central Valley.` 虾是冷冻袋装的（问了照实说）。龙虾尾不写、不报产地（老板 12-24：「龙虾不要写产地了 有时候不稳定」）；客人问到就照实说货源会变，不报具体产地：`The source varies with our supplier, so we don't list one.`（这句是客服拟的）
 - **鸡肉**（老板 11-06，D-1106-01）：鸡胸和鸡腿混着买，看价格和货源。对客不说 chicken breast；客人问是什么鸡肉就答 `Boneless, skinless chicken, breast and thigh.` 鸡腿是不是美国产还没确认，问产地先别说 USA，问老板。
 - **同一种选两次**可以（只吃鸡就两份鸡）；只选豆腐的默认双份豆腐。
 - **白米饭**：客人要就带，送的（老板 11-21「白米饭不收钱」；10-22 起可以替代炒饭）。用 `desk order set <单号> --custom-item "Plain rice|白米饭|N|serving|0|生米每份约 3 oz"` 进订单（N = 几份）：账单上一行写 On us，师傅备料单和备货清单各一行。对客说 on us：`We'll bring plain rice for them, on us.`

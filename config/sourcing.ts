@@ -45,9 +45,11 @@ export const sourcing: SourcingSpec[] = [
     item: "Chicken",
     spec: "Boneless, skinless chicken, breast and thigh",
   },
+  // Owner 2026-12-24: no origin on the lobster tail, here or anywhere else on the site -
+  // the supply changes. Size is "4-5 oz", not a fixed 5.
   {
     item: "Lobster tail",
-    spec: "Wild-caught Caribbean spiny lobster",
+    spec: "Wild-caught spiny lobster",
     note: "Our premium upgrade. Wild-caught, not farmed.",
   },
   {

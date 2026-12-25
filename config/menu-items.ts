@@ -118,7 +118,7 @@ export const premiumProteins: MenuItem[] = [
   {
     id: "lobster",
     name: "Spiny Lobster Tail Upgrade",
-    description: "Fresh Australian spiny lobster tail, pan-seared to golden perfection with clarified butter",
+    description: "Fresh spiny lobster tail, pan-seared to golden perfection with clarified butter",
     price: 12,
     category: "premium-protein",
     allergens: ["shellfish"],
