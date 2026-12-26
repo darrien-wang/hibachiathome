@@ -181,16 +181,20 @@ test("prep · noodles show how many guests ordered them next to the oz, summed a
   assert.match(day.alt ?? "", /^7 人点了（含小孩 1）/)
 })
 
-test("prep · scallops are counted like shrimp: 6 an adult, 3 a kid, size 10/20, bought by the piece (owner, 2026-11-28)", () => {
+test("prep · scallops are counted like shrimp: 5 an adult, 3 a kid, size 10/20, bought by the piece (owner, 2026-12-26; 6 an adult from 2026-11-28)", () => {
   const guests = [{ proteins: ["scallops", "steak"] }, { proteins: ["scallops", "chicken"] }, { proteins: ["scallops", "chicken"], isChild: true }]
   const inv = { mode: "detailed", adultCount: 2, childCount: 1, guests, partyExtras: [{ id: "side_scallops", qty: 1 }] }
   const line = orderPrep(inv as never, "2026-11-28T00:00:00Z", 0, 0).items.find((i) => i.id === "scallops")
   assert.ok(line)
-  // (2 adults + 1 table side) x 6 + 1 kid x 3
-  assert.deepEqual([line.qty, line.unit, line.alt], [21, "pcs", "21 个（10/20 规格，每人 6 个，小孩 3 个）"])
-  assert.equal(aggregatePrep([line, line]).find((i) => i.id === "scallops")?.alt, "42 个（10/20 规格，每人 6 个，小孩 3 个）")
-  assert.deepEqual(BUY_UNITS.scallops, { per: 1, noun: "个", desc: "10/20 规格，按个买，每人 6 个（小孩 3 个）" }, "no bag: the owner has not said how many a bag holds")
-  assert.equal(basisOf("scallops"), "每份 6 个，小孩 3（10/20 规格）")
+  // (2 adults + 1 table side) x 5 + 1 kid x 3
+  assert.deepEqual([line.qty, line.unit, line.alt], [18, "pcs", "18 个（10/20 规格，每人 5 个，小孩 3 个）"])
+  assert.equal(aggregatePrep([line, line]).find((i) => i.id === "scallops")?.alt, "36 个（10/20 规格，每人 5 个，小孩 3 个）")
+  assert.deepEqual(BUY_UNITS.scallops, { per: 1, noun: "个", desc: "10/20 规格，按个买，每人 5 个（小孩 3 个）" }, "no bag: the owner has not said how many a bag holds")
+  assert.equal(basisOf("scallops"), "每份 5 个，小孩 3（10/20 规格）")
+  // One serving is five to pull (owner 2026-12-26: 「有一份的话，那就抓五个」).
+  const one = { mode: "detailed", adultCount: 1, childCount: 0, guests: [{ proteins: ["scallops", "steak"] }], partyExtras: [] }
+  const single = orderPrep(one as never, "2026-12-26T00:00:00Z", 0, 0).items.find((i) => i.id === "scallops")
+  assert.deepEqual([single?.qty, single?.unit, single?.alt], [5, "pcs", "5 个（10/20 规格，每人 5 个，小孩 3 个）"])
 })
 
 test("prep · every stocked protein is kept in the unit the list asks for, or 在库 vs 需求 compares oz with pieces", () => {

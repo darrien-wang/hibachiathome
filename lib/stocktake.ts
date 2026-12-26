@@ -61,9 +61,9 @@ export const STOCK_ITEMS: StockItemDef[] = [
   { key: "shrimp", codes: ["shrimp", "虾"], label: "虾", en: "Shrimp 16/20", group: "frozen", ozPerBase: 16 / 18, piece: { noun: "只", base: 1 }, looseBy: "piece", perGuest: 5, specs: [{ id: "b:shrimp:bag", label: "一袋 ≈32 只", amount: 32, unit: "piece" }] },
   { key: "salmon", codes: ["salmon", "三文鱼"], label: "三文鱼", en: "Salmon", group: "frozen", ozPerBase: 1, piece: { noun: "块", base: 8 }, looseBy: "piece", perGuest: 4, specs: [{ id: "b:salmon:piece", label: "分装 1 块 = 8 oz", amount: 1, unit: "piece" }] },
   { key: "lobster_tail", codes: ["lobster", "龙虾", "龙虾尾"], label: "龙虾", en: "Lobster Tail", group: "frozen", ozPerBase: 1, piece: { noun: "条", base: 6 }, looseBy: "piece", perGuest: 6, specs: [{ id: "b:lobster:box", label: "一盒 2 条", amount: 2, unit: "piece" }] },
-  // 带子 2026-11-28 起按个（老板：每份 6 个，10/20 规格），库存记个数，默认数个数。称重还能用，按 09-24 的 1 个 ≈ 1 oz 折
+  // 带子 2026-11-28 起按个（10/20 规格；老板 12-26：每份 5 个，11-28 到 12-26 是 6 个），库存记个数，默认数个数。称重还能用，按 09-24 的 1 个 ≈ 1 oz 折
   // （10/20 是一磅 10–20 个，一个 0.8–1.6 oz，称出来的个数是估的）。原来的整袋规格「RD 一袋 5 lb」拿掉了：一袋多少个老板没给。
-  { key: "scallops", codes: ["scallop", "scallops", "扇贝", "带子"], label: "扇贝", en: "Scallops 10/20", group: "frozen", ozPerBase: 1, piece: { noun: "个", base: 1 }, looseBy: "piece", perGuest: 6, specs: [] },
+  { key: "scallops", codes: ["scallop", "scallops", "扇贝", "带子"], label: "扇贝", en: "Scallops 10/20", group: "frozen", ozPerBase: 1, piece: { noun: "个", base: 1 }, looseBy: "piece", perGuest: 5, specs: [] },
   // —— 前菜 ——
   { key: "gyoza", codes: ["gyoza", "饺子", "煎饺"], label: "饺子", en: "Gyoza", group: "app", ozPerBase: 46.5 / 40, piece: { noun: "个", base: 1 }, looseBy: "piece", specs: [{ id: "b:gyoza:bag", label: "一袋 ≈40 个", amount: 40, unit: "piece" }] },
   { key: "spring_rolls", codes: ["spring roll", "springroll", "春卷"], label: "春卷", en: "Spring Roll", group: "app", ozPerBase: 24.5 / 8, piece: { noun: "个", base: 1 }, looseBy: "piece", specs: [{ id: "b:spring:box", label: "一盒 ≈8 个", amount: 8, unit: "piece" }] },

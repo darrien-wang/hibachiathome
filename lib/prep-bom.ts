@@ -50,8 +50,10 @@ const PROTEIN_PORTIONS: Record<string, { adult: number; child: number; unit: str
   shrimp: { adult: 5, child: 3, unit: "pcs" },
   salmon: { adult: 4, child: 2, unit: "oz" },
   tofu: { adult: 5, child: 2.5, unit: "oz" },
-  // 带子按个数（老板 2026-11-28「Scallop的口径，现在是每份要六个 10-20大小的」）：每人 6 个、小孩 3 个，10/20 规格；原来每人 4 oz。
-  scallops: { adult: 6, child: 3, unit: "pcs" },
+  // 带子按个数，10/20 规格：每人 5 个、小孩 3 个（老板 2026-12-26「现在换成五个…就是每份」「师傅抓码的时候…有一份的话，那就抓五个」）。
+  // 11-28 到 12-26 是每人 6 个（老板 11-28「Scallop的口径，现在是每份要六个 10-20大小的」），更早是每人 4 oz。
+  // 小孩那半份照旧 3 个（往上取整，和虾一样）。
+  scallops: { adult: 5, child: 3, unit: "pcs" },
   filet_mignon: { adult: 4.5, child: 2.25, unit: "oz" },
   lobster_tail: { adult: 6, child: 3, unit: "oz" },
   // Staff-only upgrade (owner 2026-09-28, +$5 a head incl. kids). Not on the
@@ -148,7 +150,7 @@ function alt(id: string, qty: number, unit: string): string | undefined {
   // 酱料按瓶（用户 09-24 定）：16 oz/瓶；Yum Yum 每人 2 oz = 8 人/瓶，姜汁酱每人 1 oz = 16 人/瓶
   if (id === "ginger_sauce") return `≈ ${Math.round((qty / 2) * 10) / 10} oz，带 ${Math.max(1, Math.ceil(qty / 32))} 瓶（16oz/瓶 ≈ 8 人）`
   if (id === "ginger_dressing") return `≈ ${Math.round((qty / 2) * 10) / 10} oz，带 ${Math.max(1, Math.ceil(qty / 32))} 瓶（16oz/瓶 ≈ 16 人）`
-  // 带子按个数买（老板 2026-11-28）：10/20 规格，每人 6 个、小孩 3 个。一袋多少个老板没给，不写袋数。
+  // 带子按个数买（老板 2026-11-28）：10/20 规格，每人几个跟上面的份量表走（12-26 起每人 5 个、小孩 3 个）。一袋多少个老板没给，不写袋数。
   // （原来 09-24 的口径是每人 4 个 = 4 oz，1 个 ≈ 1 oz。）
   if (id === "scallops") return `${Math.ceil(qty)} 个（10/20 规格，每人 ${PROTEIN_PORTIONS.scallops.adult} 个，小孩 ${PROTEIN_PORTIONS.scallops.child} 个）`
   // 黄油按根带（用户 09-24 定）：1 根 = 8 oz = 16 tbsp 是最小携带单位，1 盒 = 2 根
