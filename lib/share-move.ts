@@ -17,6 +17,10 @@ export type BoardStop = {
   startMin: number
   /** 折算人数（小孩 0.5）。 */
   guests: number
+  /** 真实人数（大人 + 小孩）：按人头分时填的口径。旧数据没有。 */
+  people?: number
+  /** "40 大 5 小"。 */
+  headsNote?: string
   tables: boolean
   /** 桌椅留到最后回来收（排班按没桌椅算，tables 已经是 false）。 */
   tablesLater?: boolean

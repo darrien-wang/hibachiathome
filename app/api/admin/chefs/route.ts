@@ -1451,6 +1451,34 @@ export async function POST(request: NextRequest) {
         await supabase.from("order_events").insert({ order_id: row.order_id, actor: `workbench:${actor.alias}`, action: "chef_fixed_pay", metadata: { assignment_id: body.assignment_id, cents } })
         return NextResponse.json({ ok: true })
       }
+      case "set_shares": {
+        // 同一场几位主厨按人头拆（老板 2026-12-26「给 sisi 分配 15 人 给 gary 分配剩下的」，工作台份额页上改）：
+        // shares = { 师傅 id: 几位（真实人数，大人 + 小孩）}；null = 回到平分。工钱、桌椅、卡上小费、份额页都按这个比
+        // （lib/guest-share.ts）。一口价的人不分；结过的场不能改。
+        if (!isUuid(body.order_id)) return NextResponse.json({ error: "order_id required" }, { status: 400 })
+        const { data: rows } = await supabase.from("order_staff_assignments").select("id, staff_member_id, pay_fixed_cents, settled_at, pay_settled_at").eq("order_id", body.order_id).in("assignment_status", ACTIVE_ASSIGNMENT).neq("assignment_role", HELPER_ROLE)
+        const sharing = (rows ?? []).filter((r) => r.pay_fixed_cents == null)
+        if (sharing.length < 2) return NextResponse.json({ error: "这单不到两位按人头分的师傅" }, { status: 400 })
+        if (sharing.some((r) => r.settled_at || r.pay_settled_at)) return NextResponse.json({ error: "这场已经结过了，先撤销再改" }, { status: 400 })
+        const raw = body.shares
+        let values: Map<string, number> | null = null
+        if (raw !== null && raw !== undefined) {
+          if (typeof raw !== "object") return NextResponse.json({ error: "shares 不对" }, { status: 400 })
+          values = new Map()
+          for (const r of sharing) {
+            const v = Number((raw as Record<string, unknown>)[r.staff_member_id])
+            if (!Number.isFinite(v) || v < 0 || v > 500 || Math.round(v) !== v) return NextResponse.json({ error: "每位师傅都要填一个整数人数" }, { status: 400 })
+            values.set(String(r.id), v)
+          }
+          if (![...values.values()].some((v) => v > 0)) return NextResponse.json({ error: "人数不能全是 0" }, { status: 400 })
+        }
+        for (const r of sharing) {
+          const { error } = await supabase.from("order_staff_assignments").update({ guest_share: values ? values.get(String(r.id)) : null, updated_at: now }).eq("id", r.id)
+          if (error) throw error
+        }
+        await supabase.from("order_events").insert({ order_id: body.order_id, actor: `workbench:${actor.alias}`, action: "chef_shares_set", metadata: { shares: values ? Object.fromEntries(sharing.map((r) => [r.staff_member_id, values!.get(String(r.id))])) : null } })
+        return NextResponse.json({ ok: true })
+      }
       case "set_tables": {
         // 发票没写但实际带了桌椅（或反过来）：手动扳一下，null = 回到按发票判。
         if (!isUuid(body.assignment_id)) return NextResponse.json({ error: "assignment_id required" }, { status: 400 })

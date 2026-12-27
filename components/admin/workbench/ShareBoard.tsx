@@ -251,6 +251,59 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
     )
   }
 
+  // 几位主厨按人头分（老板 2026-12-26「给 sisi 分配 15 人 给 gary 分配剩下的」）：从点开的这位开始一位一位填，
+  // 最后一位自动拿剩下的。填的是真实人数（大人 + 小孩），工钱、桌椅、卡上小费都按这个比；份额页显示折算人数。
+  const splitHeads = async (s: BoardStop, chef: string, date: string) => {
+    const shares = s.shares
+    const sharing = shares ? s.chefIds.filter((id) => (shares[id] ?? 0) > 0 || Object.values(shares).every((v) => v === 0)) : s.chefIds
+    if (sharing.length < 2 || !sharing.includes(chef)) return
+    const people = s.people ?? Math.round(s.guests)
+    const order = [chef, ...sharing.filter((id) => id !== chef)]
+    const label = `${md(date)} ${s.time} ${s.name.split(/\s+/)[0]}`
+    const got: Record<string, number> = {}
+    let left = people
+    for (let i = 0; i < order.length - 1; i++) {
+      const id = order[i]
+      const now = Math.round(people * (shares?.[id] ?? 1 / sharing.length))
+      const rest = order.slice(i + 1).map(nameOf).join("、")
+      const v = await askPrompt({
+        title: `按人头分 · ${label}`,
+        message: `共 ${people} 位${s.headsNote ? `（${s.headsNote}）` : ""}。${nameOf(id)} 分几位？剩下的${i === order.length - 2 ? "给" : "再分给"} ${rest}。填「平分」就改回平分。`,
+        defaultValue: String(Math.min(now, left)),
+        inputMode: "decimal",
+        okLabel: "下一步",
+      })
+      if (v === null) return
+      if (v.trim() === "平分") {
+        await saveShares(s, date, null, "改回平分")
+        return
+      }
+      const n = Number(v.trim())
+      if (!Number.isInteger(n) || n < 0 || n > left) {
+        void tell({ title: "人数不对", message: `要填 0 到 ${left} 之间的整数。` })
+        return
+      }
+      got[id] = n
+      left -= n
+    }
+    got[order[order.length - 1]] = left
+    const summary = order.map((id) => `${nameOf(id)} ${got[id]} 位`).join("，")
+    if (!(await askConfirm({ title: `按人头分 · ${label}`, message: `${summary}。工钱、桌椅、卡上小费都按这个比分；不发短信。`, okLabel: "存上" }))) return
+    await saveShares(s, date, got, summary)
+  }
+  const saveShares = async (s: BoardStop, date: string, shares: Record<string, number> | null, summary: string) => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await adminJson(adminKey, "/api/admin/chefs", { body: { action: "set_shares", order_id: s.id, shares } })
+    } catch (e) {
+      void tell({ title: "人头没存上", message: e instanceof Error ? `${summary}：${e.message}` : "出错了" })
+    } finally {
+      await loadDay(date).catch(() => undefined)
+      setBusy(false)
+    }
+  }
+
   const targetNote = (id: string) => {
     if (!TARGET_CHEFS.includes(nameOf(id))) return null
     const h = totals.get(id)?.heads ?? 0
@@ -350,7 +403,7 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
                 ))}
               </div>
             ) : null}
-            <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 4 }}>
               {/* 触屏没有双击：拿起来的单多一个「打开订单」（iPad 2026-11-26）。 */}
               <button
                 type="button"
@@ -363,6 +416,20 @@ export function ShareBoard({ adminKey, week, isMobile, onOpenOrder, onChanged }:
               >
                 打开订单
               </button>
+              {chef !== null && s.chefIds.length > 1 ? (
+                <button
+                  type="button"
+                  title="几位师傅不平分：填每位分几位客人"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setDrag(null)
+                    void splitHeads(s, chef, date)
+                  }}
+                  style={{ ...smallBtn, flex: 1 }}
+                >
+                  分人头
+                </button>
+              ) : null}
               {(s.apprentices?.length ?? 0) < MAX_APPRENTICES ? (
                 <button
                   type="button"
