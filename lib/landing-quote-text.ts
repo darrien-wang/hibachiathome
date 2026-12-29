@@ -29,6 +29,6 @@ export function minimumNote(est: Pick<SimpleEstimate, "minApplied" | "travelFee"
   if (!est.minApplied) return null
   const travel = est.travelFee > 0
   return guests <= MINIMUM_COVERS_GUESTS
-    ? `our ${MINIMUM_COVERS_GUESTS}-guest minimum${travel ? ` (${dollars(MINIMUM_SPEND)}) plus travel` : ""}, so it covers up to ${MINIMUM_COVERS_GUESTS} guests`
+    ? `our ${dollars(MINIMUM_SPEND)} minimum per event${travel ? " plus travel" : ""}. Smaller groups welcome`
     : `our ${dollars(MINIMUM_SPEND)} minimum${travel ? " plus travel" : ""}, which covers all ${guests} guests`
 }

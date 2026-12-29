@@ -7,6 +7,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { calcSimpleEstimate, GUEST_TIERS, MINIMUM_SPEND } from "../config/pricing-rules"
 import { MINIMUM_COVERS_GUESTS, minimumNote, partyLine } from "../lib/landing-quote-text"
+import { parseGuests } from "../lib/meta-leads"
 import { priceInText, statedHeadcount } from "../lib/caller-card"
 
 const note = (adults: number, kids: number, weekdaySpecial = false, travelFee = 0) =>
@@ -26,16 +27,16 @@ test("landing quote · the minimum covers 10 guests because 10 x $59.90 = $599, 
 })
 
 test("landing quote · Susan Romero, 1 adult: the $599 is the 10-guest minimum, not a price a head", () => {
-  assert.equal(note(1, 0), "our 10-guest minimum, so it covers up to 10 guests")
+  assert.equal(note(1, 0), "our $599 minimum per event. Smaller groups welcome")
 })
 
-test("landing quote · every party of up to 10 pays exactly the minimum, any mix, either rate - so 'covers up to 10' is true", () => {
+test("landing quote · small groups see the minimum per event without a guest cap, any mix or rate", () => {
   for (const weekdaySpecial of [false, true]) {
     for (let adults = 1; adults <= MINIMUM_COVERS_GUESTS; adults++) {
       for (let kids = 0; adults + kids <= MINIMUM_COVERS_GUESTS; kids++) {
         const est = calcSimpleEstimate({ adults, kids, weekdaySpecial })
         assert.equal(est.base, MINIMUM_SPEND, `${adults}+${kids}`)
-        assert.equal(minimumNote(est, adults + kids), "our 10-guest minimum, so it covers up to 10 guests", `${adults}+${kids}`)
+        assert.equal(minimumNote(est, adults + kids), "our $599 minimum per event. Smaller groups welcome", `${adults}+${kids}`)
       }
     }
   }
@@ -55,7 +56,7 @@ test("landing quote · more than 10 on the minimum (kids, or the Mon-Thu rate): 
 test("landing quote · with travel the total is the minimum plus travel, and the note says both", () => {
   const est = calcSimpleEstimate({ adults: 4, kids: 0, weekdaySpecial: false, travelFee: 33 })
   assert.equal(est.total, 632)
-  assert.equal(minimumNote(est, 4), "our 10-guest minimum ($599) plus travel, so it covers up to 10 guests")
+  assert.equal(minimumNote(est, 4), "our $599 minimum per event plus travel. Smaller groups welcome")
   assert.equal(note(2, 9, false, 33), "our $599 minimum plus travel, which covers all 11 guests")
 })
 
@@ -71,4 +72,27 @@ test("landing quote · the caller card still reads the price and the party (not 
   const updated = "Real Hibachi: updated for 2 adults + 1 kid in Downey: $599.00 (Standard (any day)) - our 10-guest minimum, so it covers up to 10 guests."
   assert.equal(priceInText(updated), 599)
   assert.equal(statedHeadcount(updated), 3)
+})
+
+test("landing quote · adding an 11th guest can leave the minimum in place or exceed it", () => {
+  assert.equal(note(9, 1), "our $599 minimum per event. Smaller groups welcome")
+  assert.equal(note(9, 2), "our $599 minimum, which covers all 11 guests")
+  assert.equal(note(10, 1, true), "our $599 minimum, which covers all 11 guests")
+  assert.equal(note(10, 1, false), null)
+  assert.equal(note(11, 0, true), null)
+})
+
+test("landing quote · the minimum per event does not replace the total or the guest count", () => {
+  const est = calcSimpleEstimate({ adults: 2, kids: 1, weekdaySpecial: false, travelFee: 33 })
+  const line = `Real Hibachi: your Test City hibachi price is $${est.total.toFixed(2)} for ${partyLine(2, 1)} (Standard (any day)) - ${minimumNote(est, 3)}.`
+  assert.equal(priceInText(line), 632)
+  assert.equal(statedHeadcount(line), 3)
+})
+
+test("landing quote · an intake range ending at ten still welcomes smaller parties", () => {
+  for (const text of ["1-10", "6 to 10", "10"]) {
+    const adults = parseGuests(text)
+    assert.equal(adults, 10)
+    assert.equal(note(adults, 0), "our $599 minimum per event. Smaller groups welcome")
+  }
 })
