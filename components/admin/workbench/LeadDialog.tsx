@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { privatePlannerMessage } from "@/lib/planner-host-copy"
 import { adminJson } from "./api"
 import { Dialog, DialogHead, Kicker, PhoneIcon, Tag } from "./ui"
 import { askConfirm, askPrompt } from "./ask"
@@ -305,7 +306,7 @@ export function LeadDialog({
     setBusy("planner")
     try {
       const link = await plannerLink()
-      setInsert({ text: `Here's your party planner - set up the tables and share it with your guests so everyone picks their own proteins: ${link}`, nonce: Date.now() })
+      setInsert({ text: privatePlannerMessage(link), nonce: Date.now() })
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "planner 链接失败")
     } finally {

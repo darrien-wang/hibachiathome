@@ -5,6 +5,7 @@ import { sendSms, toE164 } from "@/lib/sms-thread"
 import { sendCustomerEmail, sendSupportNotificationEmail } from "@/lib/ops-notifications"
 import { escapeHtml } from "@/lib/escape-html"
 import { counted } from "@/lib/counted"
+import { INVITE_STEPS, privatePlannerMessage } from "@/lib/planner-host-copy"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -178,7 +179,7 @@ export async function POST(request: NextRequest) {
 
   const smsBody = [
     `Real Hibachi: your party is saved. ${guestsLine}${eventDate ? `, ${dateLine}` : ""} - exact price ${money(total)}${weekday ? " (Weekday Special)" : ""}.`,
-    `You can keep planning, or send this to your guests so they can pick their own seats and proteins: ${plannerUrl}`,
+    privatePlannerMessage(plannerUrl),
     "Please reply here with any questions, we answer fast. Reply STOP to opt out.",
   ]
     .filter((line): line is string => Boolean(line))
@@ -193,8 +194,10 @@ export async function POST(request: NextRequest) {
     `Your party is saved: ${guestsLine}${eventDate ? ` · ${dateLine}` : ""}.`,
     `Exact price: ${money(total)}${weekday ? " (Weekday Special)" : ""}`,
     "",
-    "Your private party link - open it on any device, keep designing, or send it to your guests so everyone grabs a seat and picks their own proteins:",
+    "This planner link is for you only. Please keep it private.",
     plannerUrl,
+    INVITE_STEPS,
+    "Your guests can use the invite link to pick their seats and proteins.",
     "",
     "Included: chef, mobile teppanyaki grill, 2 proteins per guest, fried rice, vegetables, salad and the live show.",
     "If you have any questions, please reply to this email or text (213) 770-7788. We answer fast.",

@@ -6,6 +6,8 @@
 // 每条都"给东西",不做干催;发送后落 order_events(action: sop_sent),
 // checklist 据此打勾。
 
+import { INVITE_STEPS, privatePlannerMessage } from "./planner-host-copy"
+
 export type OrderSopStage = "booked" | "exec" | "post"
 
 export type OrderSopContext = {
@@ -39,8 +41,8 @@ export const ORDER_SOP_STEPS: OrderSopStep[] = [
     when: "锁日期/订金确认后立刻发(Stripe 留卡、线下登记都算)",
     build: ({ plannerLink }) =>
       plannerLink
-        ? `You're booked 🎉 Here's your personal party planner: ${plannerLink} — your party's already linked to it. Set up your tables and share the same link with your guests so everyone picks their own proteins. Takes 2 minutes and makes party day seamless!`
-        : "You're booked 🎉 Here's your party planner: party.realhibachi.com — set up your tables and share the link with your guests so everyone picks their own proteins. Takes 2 minutes and makes party day seamless!",
+        ? `You're booked 🎉 ${privatePlannerMessage(plannerLink)}`
+        : `You're booked 🎉 You can plan your party at party.realhibachi.com. ${INVITE_STEPS}`,
   },
   {
     id: "w_confirm48",

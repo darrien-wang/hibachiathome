@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { privatePlannerMessage } from "@/lib/planner-host-copy"
 import { adminJson, AdminApiError } from "./api"
 import { coolerSheetHtml, type CoolerParty } from "@/lib/cooler-sheet"
 import { Chip, Dialog, DialogHead, Field, Kicker, Lines, PhoneIcon, Tag } from "./ui"
@@ -1128,7 +1129,7 @@ export function OrderDialog({
                 {busy === "cancel" ? "处理中…" : "取消订单"}
               </button>
             ) : null}
-            <button type="button" className="btn btn-secondary btn-left" disabled={!!busy} onClick={() => void call("planner", async () => toSms(`Here's your party planner - set up the tables and share it with your guests so everyone picks their own proteins: ${await plannerLink()}`))}>
+            <button type="button" className="btn btn-secondary btn-left" disabled={!!busy} onClick={() => void call("planner", async () => toSms(privatePlannerMessage(await plannerLink())))}>
               {busy === "planner" ? "生成中…" : "给客人发 Planner 链接"}
             </button>
             <button
