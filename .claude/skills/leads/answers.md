@@ -127,6 +127,10 @@
   - **私人沙滩**、海边房子自己的院子和露台：和平常一样，sake 照带（还是只在问饮料时说）。
   - **公共沙滩**（公园等公共场所同理）：不带 sake，见上一条。公共场所不能做商业经营，这件事老板自己跟师傅交代；desk 对客不提，短信和邮件里不写任何"朋友""不是买的服务""被问到怎么说"之类的话。客人问许可、问被查怎么办、问能不能挂横幅搭棚子 → `desk callback --why "沙滩：…"` 转老板，不答。
   - 场地照「场地」那条：沙滩上也要一块平地放灶。
+  - **地址像在海滩边就多问一步**（老板 12-29：「如果是检测到一个海滩的地址，你去问客人这个海滩的台阶」）。触发：客人说的地点或给的地址带 beach、oceanfront、boardwalk 这类字，或邮编是 92109（Pacific Beach、Mission Beach）。没说清就问，一次问完：`Will your party be at a house, or down on the beach itself? And would you like us to bring tables and chairs?`
+    - 在房子里、院子里：照常。
+    - 在海滩上：再问 `How long are the stairs down to the spot, and is there a flat, firm area for the grill? A photo would help a lot.` 答案记线索备注，锁单后写进备货备注（台阶多长、要不要搬桌椅、灶放哪）。
+  - **92109（Pacific Beach、Mission Beach）的单不能自己接**（老板 12-29：「你不能随便的就接这个地方的这个 party」）：问清民房还是海滩、台阶、要不要桌椅、日期和人数之后，马上 `desk ask` 响老板，等他定。他定之前不报总价、不递锁单链接、不说能接，对客说 `Let me check the details for that spot, and I'll get back to you shortly.`。客人自己从官网锁了单，也马上响老板。圣地亚哥的客人没给邮编，递链接前先问。加价（搬运费、服务费）还没定，不提。
 - **软饮**：$5/位，或客人自备。
 - **服务范围**（老板 11-15，Gracie 12/18 那单问出来的）：
   - **牛排熟度**：客人要求按每个人的熟度做，可以照做（「可以按照熟度要求」），开做前逐位问清几分熟。这推翻了 09-25「一块铁板没法按人做生熟」的说法，但派对页上的熟度选项还是关着。客人问了才答，答应了就写进备货备注，开头标【重点】。
