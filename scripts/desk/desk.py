@@ -89,7 +89,6 @@ import copy
 import datetime as _dt
 import difflib
 import functools
-import hashlib
 import json
 import math
 import pathlib
@@ -2621,19 +2620,13 @@ def _print_invoice(order_no: str, data: dict) -> None:
 
 
 def _party_plan(order: dict) -> dict | None:
-    """The party page's live plan for a booking (invoice lib/party-plan-store.ts), found by the
-    anchors save-invoice tries: booking number, phone, email. None = no page yet."""
-    phone = order.get("customer_phone") or ""
-    read = lambda token: _supabase("GET", f"/rest/v1/invoice_tokens?select=invoice_data&token=eq.{token}", None, "application/json")
-    for anchor in (order.get("order_no"), re.sub(r"\D", "", phone)[-10:], phone, order.get("customer_email")):
-        if not anchor:
-            continue
-        got = read("la_" + hashlib.sha256(anchor.strip().lower().encode()).hexdigest()[:24])
-        live = (got[0].get("invoice_data") or {}).get("liveId") if got else None
-        plan = read(live) if live else None
-        if plan:
-            return (plan[0].get("invoice_data") or {}).get("state") or {}
-    return None
+    """The party page's live plan for a booking (party_check.load_pages, the check's own reader). None = no page yet.
+    Until 2026-12-29 this tried the order number, which no page is registered under, and then the phone: a customer
+    with two parties could be read the other one's page."""
+    page = party_check.load_pages([order], _db_read).get(order.get("id"))
+    if page and not page["own"]:
+        print("   (派对页是按电话/邮箱找到的：客人要是有两场，先看清这是哪一场的)")
+    return page["state"] if page else None
 
 
 def _plan_rows(state: dict) -> list[dict]:

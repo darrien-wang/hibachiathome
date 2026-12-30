@@ -15,6 +15,7 @@ requirement of the customer's found anywhere else that they do not:
   (e) what we told the chef: the note sent with his sheet, our texts to his number about this party (its order number,
       prep-sheet link, the customer's name or its day - never the city alone: _mentions_party)
   (f) the deal (customDeal free items / rates) and the setup picked on /rentals (setup_selection)
+  (g) the party page as it stands, submitted or not: each guest's proteins, noodles and allergy (page_gaps)
 
 Blocking (!!), as the owner set them:
   - setup that was promised - setup_selection, the deal's free items or rates for tables/chairs or
@@ -23,6 +24,8 @@ Blocking (!!), as the owner set them:
     A host who provides their own ("provided by the host", "customer providing", "自备") is no promise.
   - an allergy, or "cook X last / separately", in the internal notes or the lead's notes that the chef
     cannot see: not in the customer-visible notes, a guest's allergy or the 备货备注 (George 11-13).
+  - the party page and the order disagree on what a guest eats, or on an allergy (Jacob 11-26, page_gaps):
+    the prep list and the chef's sheet are counted from the order.
 Warnings (!): arrival time, gate / call on arrival, the occasion, spectators who do not eat, "double X"
 for a guest whose row has X once (the prep list counts the row), bring-items (extra rice, sriracha, a
 speaker...) that are not on the prep list or the 备货备注, site notes (flat ground, stairs), dietary
@@ -41,6 +44,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import functools
+import hashlib
 import math
 import pathlib
 import re
@@ -121,6 +125,8 @@ PROTEINS: dict[str, tuple[str, str]] = {  # id -> (english, chinese)
     "scallops": ("scallops?", "扇贝"),
     "tofu": ("tofu", "豆腐"),
 }
+# A row's name before the guests put in their own: a note that says "Guest 8 双份鸡" is about whoever that seat was.
+SEAT_NAME = re.compile(r"(?<![A-Za-z])guest\s*#?\s*\d+(?!\d)|客人\s*\d+(?!\d)|第\s*\d+\s*位|\d+\s*号(?:客人|位)", re.I)
 DOUBLE = re.compile(r"double\s+(?P<en>" + "|".join(v[0] for v in PROTEINS.values()) + r")\b|(?:两份|双份)(?P<zh>" + "|".join(v[1] for v in PROTEINS.values()) + ")", re.I)
 
 BRING: dict[str, tuple[str, str]] = {  # key -> (label, pattern)
@@ -767,9 +773,21 @@ def warn_gaps(party: dict, srcs: list[dict], carr: list[dict], everything: list[
             named = []
             for g in guests:
                 name = str(g["name"]).strip()
-                hits = [h.end() for h in re.finditer(r"(?<![A-Za-z])" + re.escape(name) + r"(?![A-Za-z])", before, re.I)]
+                # "Guest 1" is not the start of "Guest 12".
+                hits = [h.end() for h in re.finditer(r"(?<![A-Za-z])" + re.escape(name) + r"(?![A-Za-z0-9])", before, re.I)]
                 if hits and m.start() - hits[-1] <= 40:
                     named.append((hits[-1], g))
+            # The nearest name is a seat ("Val 开心果过敏、… Guest 8 双份鸡") that is no longer on the list: the guests have
+            # put their names in since. It is not Val's (RH-20261014-0314, 11-26). Whose it was cannot be told from here,
+            # so it is raised only when nobody on the order has that protein twice.
+            seat = max((h for h in SEAT_NAME.finditer(before) if m.start() - h.end() <= 40), key=lambda h: h.end(), default=None)
+            if seat and all(end < seat.end() for end, _ in named):
+                key = f"{seat.group(0).lower()}:{pid}"
+                if key not in flagged and guests and not any([str(p) for p in g.get("proteins") or []].count(pid) > 1 for g in guests):
+                    flagged.add(key)
+                    gaps.append(_gap("warn", "double", f"「{seat.group(0)}」要双份 {pid}：名单上已经没有这个名字，也没有谁是双份",
+                                     "问清楚是谁（名单改过真名），那位的行改成两份；早就改掉了就不用管", [s]))
+                continue
             if not named:
                 continue
             g = max(named, key=lambda x: x[0])[1]
@@ -989,13 +1007,161 @@ def count_note_gaps(carr: list[dict]) -> list[dict]:
                  "别的东西用 --custom-item；改完把备注里那句数量删掉（老板 11-24）", hits)]
 
 
+# ---------------------------------------------- the party page, guest by guest --
+# Jacob RH-20261014-0314, 2026-11-26: two guests changed their picks on the party page and nobody pressed submit. This
+# check said 缺项：无 (it only compared headcounts) with the prep list 2 shrimp short; the reviewer found it by hand.
+# A guest is matched the way the invoice app does it (its lib/party-compare.ts landPageGuests): the same id, else the
+# same name, else "Guest <seat number>" for one without a name. A staff save writes what it changed to the page
+# (lib/planner-reconcile.ts projectRows), so where the two differ the page is normally the later word.
+PAGE_LINES = 8  # guests told one by one; the rest are counted
+
+
+def _tidy(v) -> str:
+    return " ".join(str(v or "").split())
+
+
+def _picks(ids) -> list[str]:
+    return [str(p) for p in ids if isinstance(p, str) and p] if isinstance(ids, list) else []
+
+
+def _pick_words(ids: list[str]) -> str:
+    """["chicken", "chicken", "shrimp"] -> "鸡×2+虾"."""
+    order = {pid: i for i, pid in enumerate(PROTEIN_ZH)}
+    seen = sorted(set(ids), key=lambda p: (order.get(p, 99), p))
+    return "+".join(PROTEIN_ZH.get(p, p) + (f"×{ids.count(p)}" if ids.count(p) > 1 else "") for p in seen) or "没选菜"
+
+
+def page_guests(state: dict) -> list[dict]:
+    """The page's guests who eat (a baby is never on an order). One protein picked is that protein twice, as `desk order
+    plan` writes it (owner 12-10). `seat`: the number the page shows, which a submit calls a guest without a name."""
+    out = []
+    for g in state.get("guests") or []:
+        if not isinstance(g, dict) or g.get("kind") == "baby":
+            continue
+        picks = _picks(g.get("proteins"))
+        out.append({"id": str(g.get("id") or ""), "name": _tidy(g.get("name")), "seat": len(out) + 1, "little": g.get("kind") == "under5",
+                    "picks": picks * 2 if len(picks) == 1 else picks, "single": len(picks) == 1,
+                    "noodles": g.get("noodles") is True, "allergy": _tidy(g.get("foodAllergy"))})
+    return out
+
+
+def match_page(guests: list[dict], rows: list[dict]) -> list[tuple[dict, dict | None]]:
+    """Each page guest with the order row that is the same person, or None."""
+    row_of: dict[int, dict] = {}
+    taken: set[int] = set()
+    low = lambda v: _tidy(v).lower()
+    for same in (lambda g, r: bool(g["id"]) and str(r.get("id") or "") == g["id"],
+                 lambda g, r: bool(g["name"]) and low(r.get("name")) == low(g["name"]),
+                 lambda g, r: not g["name"] and low(r.get("name")) == f"guest {g['seat']}"):
+        for i, g in enumerate(guests):
+            if i in row_of:
+                continue
+            hit = next((r for r in rows if id(r) not in taken and same(g, r)), None)
+            if hit is not None:
+                row_of[i] = hit
+                taken.add(id(hit))
+    return [(g, row_of.get(i)) for i, g in enumerate(guests)]
+
+
+def _allergy_missing(said: str, row: dict | None, carr: list[dict]) -> bool:
+    """An allergy typed on the page that the chef cannot see: not on the guest's row, and no note he has names the food."""
+    if not said or has(ALLERGY_NEG, said) or re.fullmatch(r"(?i)(?:none|no|nope|n/?a|nil|无|没有)[.!]?", said):
+        return False
+    on_row = _tidy(f"{(row or {}).get('foodAllergy') or ''} {(row or {}).get('note') or ''}")
+    if said.lower() in on_row.lower():
+        return False
+    fams = families_in(said)
+    if not fams:
+        return not any(said.lower() in c["text"].lower() for c in carr)
+    # Food by food: "Gluten, Soy" on the page is not carried by a row that says gluten.
+    return any(not (families_in(on_row) & _related({f})) and not _carried_family({f}, carr) for f in fams)
+
+
+def page_gaps(party: dict, carr: list[dict]) -> list[dict]:
+    page = party.get("page")
+    if isinstance(page, dict) and page.get("unread"):
+        return [_gap("warn", "page_unread", "派对页这次没读到，没有逐人比对", f"再跑一次；还读不到就 desk order plan {party['order'].get('order_no')} 手工对", [])]
+    if not isinstance(page, dict) or not isinstance(page.get("state"), dict):
+        return []
+    order = party["order"]
+    inv = invoice_of(order)
+    no = order.get("order_no")
+    guests = page_guests(page["state"])
+    rows = [r for r in inv.get("guests") or [] if isinstance(r, dict)] if inv.get("mode") != "quick" else []
+    # Found by phone or email only: a customer with two parties may have the other one's page there. Said, never blocking.
+    sev, unsure = ("block", "") if page.get("own") else ("warn", "（派对页是按电话/邮箱找到的，先看清是不是这一场的）")
+    who = lambda g: g["name"] or f"Guest {g['seat']}"
+    fix = (f"先看哪边是对的（一般派对页是客人后改的）。以派对页为准：desk order plan {no} --rows-out F → 核对 F 里的桌椅、餐具和行备注 → "
+           f"desk order set {no} --guests-file F --replace-guests --dry，总价和名单对了去掉 --dry 再跑")
+    gaps: list[dict] = []
+
+    picked = [g for g in guests if g["picks"]]
+    quick_menu = any(isinstance(q, dict) and q.get("category") == "protein" and _num(q.get("qty")) + _num(q.get("childQty")) > 0
+                     for q in inv.get("quickCountItems") or []) if inv.get("mode") == "quick" else False
+    if picked and not quick_menu and not any(_picks(r.get("proteins")) for r in rows):
+        gaps.append(_gap(sev, "page_menu", f"派对页上 {len(picked)} 位选好了菜，订单上菜单是空的{unsure}", fix, []))
+    elif rows:
+        lines, delta = [], {}
+
+        def count(ids: list[str], n: int) -> None:
+            for p in ids:
+                delta[p] = delta.get(p, 0) + n
+
+        pairs = match_page(guests, rows)
+        landed = {id(r) for _, r in pairs if r is not None}
+        spare = [r for r in rows if id(r) not in landed]
+        party_noodles = "noodles" in (inv.get("partyWideAddons") or []) or any(
+            isinstance(e, dict) and e.get("id") == "noodles_party" and _num(e.get("qty")) > 0 for e in inv.get("partyExtras") or [])
+        for g, r in pairs:
+            if r is None:
+                if not g["picks"] or g["little"]:
+                    continue  # nothing to cook for on the page; the headcount is the invoice lint's (desk order show)
+                # The same food on a row nobody else is: only the name never reached the order.
+                same = next((x for x in spare if sorted(_picks(x.get("proteins"))) == sorted(g["picks"])), None)
+                if same is not None:
+                    spare.remove(same)
+                    continue
+                lines.append(f"{who(g)} 派对页 {_pick_words(g['picks'])} / 订单上没有这位")
+                count(g["picks"], 1)
+                continue
+            parts = []
+            mine, theirs = g["picks"], _picks(r.get("proteins"))
+            # No picks on the page says nothing. A free 3-4 year old gets no protein portion (lib/prep-bom.ts littlesGetNoProtein).
+            if mine and not g["little"] and not r.get("isLittle") and sorted(mine) != sorted(theirs):
+                parts.append(f"派对页 {_pick_words(mine)}{'（只点一样，按双份）' if g['single'] else ''} / 订单 {_pick_words(theirs)}")
+                count(mine, 1)
+                count(theirs, -1)
+            if not party_noodles and g["noodles"] != (r.get("noodles") is True):
+                parts.append("派对页要面 / 订单没有" if g["noodles"] else "派对页不要面 / 订单有")
+            if parts:
+                lines.append(f"{who(g) if g['name'] else _tidy(r.get('name')) or who(g)} {'，'.join(parts)}")
+        if lines:
+            more = f"；另有 {len(lines) - PAGE_LINES} 位" if len(lines) > PAGE_LINES else ""
+            net = [f"{PROTEIN_ZH.get(p, p)}{'少' if n > 0 else '多'} {abs(n)} 份" for p, n in sorted(delta.items(), key=lambda x: (-x[1], x[0])) if n]
+            gaps.append(_gap(sev, "page_picks", f"派对页和订单对不上，{len(lines)} 位：" + "；".join(lines[:PAGE_LINES]) + more
+                             + (f"。照订单备：{'、'.join(net)}" if net else "") + unsure, fix, []))
+        # Someone taken off on the page. The order may be right (the customer told us), so this one only asks.
+        if picked:
+            gone = [r for r in spare if _picks(r.get("proteins")) and not SEAT_NAME.fullmatch(_tidy(r.get("name")))]
+            if gone:
+                gaps.append(_gap("warn", "page_gone", "订单上有、派对页上没有：" + "、".join(f"{_tidy(r.get('name')) or '没名字'}（{_pick_words(_picks(r.get('proteins')))}）" for r in gone),
+                                 "问客人这几位还来不来；来就不用动", []))
+
+    row_of = {id(g): r for g, r in match_page(guests, rows)}
+    unseen = [f"{who(g)}：{g['allergy']}" for g in guests if _allergy_missing(g["allergy"], row_of.get(id(g)), carr)]
+    if unseen:
+        gaps.append(_gap(sev, "page_allergy", "派对页上写了过敏，订单和备货备注里都没有，师傅看不到：" + "；".join(unseen) + unsure,
+                         "写进那位客人的过敏栏（同一份名单文件），备货备注加【重点】", []))
+    return gaps
+
+
 def gaps_of(party: dict, *, blocking_only: bool = False) -> list[dict]:
-    """Every gap for one party, blocking first. blocking_only: the two the owner made blocking, from the order's
-    own notes, the lead's and the deal (what `desk order show` reads)."""
+    """Every gap for one party, blocking first. blocking_only: the ones the owner made blocking and the party page
+    against the order, without the texts (what `desk order show` reads)."""
     carr = carriers(party)
     srcs = sources(party)
     everything = srcs + [{"src": "carrier", "label": "", "at": None, "text": cl} for c in carr for cl in clauses(c["text"])]
-    out = setup_gaps(party, srcs, carr) + allergy_gaps(srcs, carr, everything) + prep_sheet_gaps(party) + count_note_gaps(carr)
+    out = setup_gaps(party, srcs, carr) + allergy_gaps(srcs, carr, everything) + prep_sheet_gaps(party) + count_note_gaps(carr) + page_gaps(party, carr)
     if blocking_only:
         return [g for g in out if g["severity"] == "block"]
     out += warn_gaps(party, srcs, carr, everything) + crew_gaps(party) + address_gaps(party)
@@ -1323,6 +1489,36 @@ def _mentions_party(body: str, order: dict, date: str, *, tokens: set[str] | Non
     return _says_day(text, day, sent) and (at_city or _time_fits(text, start, none=False))
 
 
+def load_pages(orders: list[dict], db_get) -> dict[str, dict]:
+    """The party page (live plan) of each order, by order id: {"state", "own"}; an order without one is left out. Found as
+    the invoice app finds it (lib/party-plan-store.ts partyAnchors): the booking id the page was opened for
+    (orders.source_ref), then the phone, then the email. own = by the booking id. Phone and email belong to the customer,
+    not to the party: someone with two parties has one page there. Three reads for any number of orders. Raises when a
+    read fails: "no page" must not be the answer to that."""
+    ids = _q(o.get("id") for o in orders)
+    if not ids:
+        return {}
+    contact = {r.get("id"): r for r in db_get(f"/rest/v1/orders?select=id,source_ref,customer_phone,customer_email&id=in.({ids})") if isinstance(r, dict)}
+    now = _dt.datetime.now(_dt.timezone.utc)
+
+    def tokens(names) -> dict[str, dict]:
+        want = _q(names)
+        rows = db_get(f"/rest/v1/invoice_tokens?select=token,invoice_data,expires_at&token=in.({want})") if want else []
+        live = lambda r: not r.get("expires_at") or (_pt(r["expires_at"]) or now) > now
+        return {r["token"]: r["invoice_data"] for r in rows if isinstance(r, dict) and r.get("token") and isinstance(r.get("invoice_data"), dict) and live(r)}
+
+    anchors: dict[str, list[tuple[str, bool]]] = {}
+    for oid, r in contact.items():
+        phone = str(r.get("customer_phone") or "").strip()
+        named = [(r.get("source_ref"), True), (re.sub(r"\D", "", phone)[-10:], False), (phone, False), (r.get("customer_email"), False)]
+        anchors[oid] = [("la_" + hashlib.sha256(str(a).strip().lower().encode()).hexdigest()[:24], own) for a, own in named if str(a or "").strip()]
+    registered = tokens(t for found in anchors.values() for t, _ in found)
+    live_of = {oid: hit for oid, found in anchors.items()
+               if (hit := next(((str(registered[t]["liveId"]), own) for t, own in found if (registered.get(t) or {}).get("liveId")), None))}
+    plans = tokens(live for live, _ in live_of.values())
+    return {oid: {"state": plans[live]["state"], "own": own} for oid, (live, own) in live_of.items() if isinstance((plans.get(live) or {}).get("state"), dict)}
+
+
 def load_day(date: str, site_get, db_get) -> list[dict]:
     """Every party on that Pacific date the prep list has (it leaves out cancelled orders), with what the check reads."""
     prep = site_get("/api/admin/prep", {"date": date})
@@ -1368,6 +1564,7 @@ def load_parties(order_ids: list[str], db_get, site_get, date: str | None, prep_
     all_leads = _q(l for s in leads_of.values() for l in s)
     notes = _safe(lambda: db_get(f"/rest/v1/lead_touchpoints?select=lead_id,occurred_at,note:raw_payload_json->>note&lead_id=in.({all_leads})"
                                  "&touchpoint_type=eq.agent_note&order=occurred_at.asc&limit=2000"), []) if all_leads else []
+    pages = _safe(lambda: load_pages(orders, db_get), {"unread": True}) if orders else {}
     staff_by = {s["id"]: s for s in staff}
     name_of = lambda sid: str((staff_by.get(sid) or {}).get("display_name") or (staff_by.get(sid) or {}).get("full_name") or "?").strip()
     threads: dict[str, list] = {}
@@ -1386,6 +1583,7 @@ def load_parties(order_ids: list[str], db_get, site_get, date: str | None, prep_
         party = {
             "order": o,
             "prep": (prep_by_id or {}).get(oid),
+            "page": {"unread": True} if pages.get("unread") else pages.get(oid),
             "team": team,
             "links": [l for l in links if l.get("order_id") == oid],
             "notices": [n for n in notices if n.get("order_id") == oid],

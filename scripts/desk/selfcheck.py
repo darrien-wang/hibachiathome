@@ -36,6 +36,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import datetime
+import hashlib
 import io
 import json
 import pathlib
@@ -1004,6 +1005,117 @@ def kande(fixed: bool) -> dict:  # RH-20260921-9601, 12/05 San Diego
     return pc_party("RH-20260921-9601", "2026-12-05T18:00:00+00:00", name="Kande Test", mode="quick", internal=internal, notes=notes, prep_note=prep,
                     deal={"note": "agreed 9/20", "adultRate": 50, "onlyAgreed": True, **({"freeExtraIds": ["utensils"]} if fixed else {})},
                     extras=[{"id": "utensils", "qty": 64}] if fixed else [], address="1 Test Way, San Diego, CA 92109")
+
+
+# ---------------------------------------------- the party page, guest by guest (Jacob 11-26) --
+# RH-20261014-0314 as it stood on 11-26: the page and the order agree on 13 guests and on the headcount, and two of them
+# had changed their picks on the page without pressing submit.
+
+def pg(gid: str, name: str, *proteins: str, kind: str = "adult", allergy: str = "", noodles: bool = False) -> dict:
+    return {"id": gid, "name": name, "kind": kind, "proteins": list(proteins), "noodles": noodles, "foodAllergy": allergy, "seat": None}
+
+
+def jacob_page(fixed: bool, *, own: bool = True) -> dict:
+    row = lambda gid, name, *p, **k: {**pc_guest(name, *p, **{x: v for x, v in k.items() if x != "noodles"}), "id": gid, "noodles": k.get("noodles", False)}
+    amy = ["chicken", "chicken", "shrimp"] if fixed else ["chicken", "chicken"]
+    ysabel = ["chicken", "shrimp" if fixed else "steak"]
+    party = pc_party("RH-20301014-0314", "2030-11-27T18:00:00+00:00", name="Jacob Test",
+                     guests=[row("g1", "Val", "chicken", "steak", allergy="Pistachio"), row("g2", "Heather", "chicken", "steak", "shrimp", noodles=True),
+                             row("g8", "Guest 8", *amy), row("g9", "Ysabel", *ysabel), row("", "Guest 5", "steak", "shrimp")],
+                     lead_notes=[("2030-11-25T02:41:00Z", "[data] 11-24 18:41 菜单齐：Val 开心果过敏、Heather 三样、2 位面、Guest 8 双份鸡")])
+    party["page"] = {"own": own, "state": {"guests": [
+        pg("g1", "Val", "steak", "chicken", allergy="pistachio"), pg("g2", "heather ", "chicken", "steak", "shrimp", noodles=True),
+        pg("g8", "Amy", "chicken", "chicken", "shrimp"), pg("g9", "Ysabel", "chicken", "shrimp"), pg("gx", "Norman", "shrimp", "steak"),
+        pg("b1", "Baby", kind="baby"), pg("e1", "")], "extras": {}}}
+    return party
+
+
+def page_checks() -> None:
+    find = lambda p, kind: [g for g in party_check.gaps_of(p) if g["kind"] == kind]
+    was = jacob_page(False)
+    hit = find(was, "page_picks")
+    title = hit[0]["title"] if hit else ""
+    check("party page · Jacob (RH-20261014-0314, 11-26): two guests changed their picks and did not submit - blocking, each guest told, and what "
+          "the prep list is short of",
+          len(hit) == 1 and hit[0]["severity"] == "block" and "对不上，2 位" in title and "Amy 派对页 鸡×2+虾 / 订单 鸡×2" in title
+          and "Ysabel 派对页 鸡+虾 / 订单 鸡+牛" in title and "虾少 2 份、牛多 1 份" in title, None, title)
+    check("  the fix is the command, dry first", bool(hit) and "desk order plan RH-20301014-0314 --rows-out F" in hit[0]["fix"]
+          and "--guests-file F --replace-guests --dry" in hit[0]["fix"], None, hit[0]["fix"] if hit else "-")
+    check("  and `desk order show` has it too (blocking_only)", [g["kind"] for g in party_check.gaps_of(was, blocking_only=True)] == ["page_picks"])
+    check("  the same party with the two rows brought over: nothing - order of picks, case of a name, an id, a renamed seat (Guest 5 = Norman), a "
+          "baby and an empty seat are no difference",
+          pc_kinds(jacob_page(True)) == [], None, json.dumps(party_check.gaps_of(jacob_page(True)), ensure_ascii=False)[:600])
+    check("  a page found by phone only (a customer can have two parties) is said, never blocking",
+          [g["severity"] for g in find(jacob_page(False, own=False), "page_picks")] == ["warn"])
+    check("  no page, or one that could not be read: nothing", pc_kinds({**was, "page": None}) == [] and pc_kinds({k: v for k, v in was.items() if k != "page"}) == [])
+
+    def one(guest: dict, row: dict, **k) -> dict:
+        p = pc_party("RH-20301101-0001", "2030-11-02T18:00:00+00:00", name="One Test", guests=[{**row, "id": "g1"}, {**pc_guest("Bo", "steak", "shrimp"), "id": "g2"}], **k)
+        p["page"] = {"own": True, "state": {"guests": [guest, pg("g2", "Bo", "steak", "shrimp")]}}
+        return p
+    single = find(one(pg("g1", "Ann", "salmon"), pc_guest("Ann", "salmon")), "page_picks")
+    check("party page · one protein picked is a double portion (owner 12-10): the order's single row is one short",
+          len(single) == 1 and "派对页 三文鱼×2（只点一样，按双份） / 订单 三文鱼" in single[0]["title"] and "三文鱼少 1 份" in single[0]["title"]
+          and pc_kinds(one(pg("g1", "Ann", "salmon"), pc_guest("Ann", "salmon", "salmon"))) == [], None, json.dumps(single, ensure_ascii=False)[:400])
+    check("  no picks on the page says nothing about a menu staff typed in; a free 3-4 year old's picks are no portion",
+          pc_kinds(one(pg("g1", "Ann"), pc_guest("Ann", "steak", "chicken"))) == []
+          and pc_kinds(one(pg("g1", "Kit", "chicken", "steak", kind="under5"), {**pc_guest("Kit", child=True), "isLittle": True})) == [])
+    noodles = find(one(pg("g1", "Ann", "steak", "tofu", noodles=True), pc_guest("Ann", "steak", "tofu")), "page_picks")
+    check("  noodles picked on the page and not on the order; noodles for the whole party cover it",
+          len(noodles) == 1 and "Ann 派对页要面 / 订单没有" in noodles[0]["title"]
+          and pc_kinds(one(pg("g1", "Ann", "steak", "tofu", noodles=True), pc_guest("Ann", "steak", "tofu"), extras=[{"id": "noodles_party", "qty": 2}])) == [])
+    allergic = lambda said, **row: one(pg("g1", "Ann", "steak", "tofu", allergy=said), pc_guest("Ann", "steak", "tofu", **row))
+    soy = find(allergic("Gluten, Soy", allergy="gluten free please"), "page_allergy")
+    check("party page · an allergy typed there: every food has to be where the chef sees it (gluten is, soy is not)",
+          len(soy) == 1 and soy[0]["severity"] == "block" and "Ann：Gluten, Soy" in soy[0]["title"], None, json.dumps(soy, ensure_ascii=False)[:300])
+    check("  carried by the row in other words, by a note about shellfish, or no allergy at all: nothing",
+          not find(allergic("Shellfish", allergy="No shrimp or lobster - allergic to seafood"), "page_allergy") and not find(allergic("none"), "page_allergy")
+          and not find(allergic("No allergies"), "page_allergy")
+          and not find(one(pg("g1", "Ann", "steak", "tofu", allergy="shrimp"), pc_guest("Ann", "steak", "tofu"), prep_note="Ann 虾过敏，她的先做"), "page_allergy")
+          and len(find(allergic("kiwi"), "page_allergy")) == 1 and not find(allergic("kiwi", allergy="Kiwi (severe)"), "page_allergy"))
+    empty = one(pg("g1", "Ann", "steak", "tofu"), pc_guest(""))
+    empty["order"]["invoice_data"]["guests"] = []
+    counted = one(pg("g1", "Ann", "steak", "tofu"), pc_guest(""), mode="quick")
+    counted["order"]["invoice_data"]["quickCountItems"] = [{"category": "protein", "itemId": "steak", "qty": 2}]
+    check("party page · everyone picked and the order has no menu: blocking; an order that counts its menu by protein is not compared guest by guest",
+          [(g["severity"], g["kind"]) for g in party_check.gaps_of(empty)] == [("block", "page_menu")] and pc_kinds(counted) == [], None, str(pc_kinds(counted)))
+    extra = one(pg("g1", "Ann", "steak", "tofu"), pc_guest("Ann", "steak", "tofu"))
+    extra["page"]["state"]["guests"].append(pg("g3", "Cy", "chicken", "tofu"))
+    extra["order"]["invoice_data"]["guests"].append({**pc_guest("Dee", "salmon", "shrimp"), "id": "g4"})
+    check("  a guest with picks only on the page blocks; one only on the order is asked about",
+          "Cy 派对页 鸡+豆腐 / 订单上没有这位" in (find(extra, "page_picks") or [{"title": ""}])[0]["title"]
+          and [(g["severity"], g["title"]) for g in find(extra, "page_gone")] == [("warn", "订单上有、派对页上没有：Dee（虾+三文鱼）")])
+
+    # The note names a seat ("Guest 8 双份鸡"); the guests have put their names in since.
+    lost = jacob_page(True)
+    lost["order"]["invoice_data"]["guests"][2] = {**pc_guest("Amy", "chicken", "shrimp"), "id": "g8"}
+    lost["page"] = None
+    check("double · a note about \"Guest 8\" is not Val's once Guest 8 is Amy: nothing while somebody has the double, else asked about by its own name",
+          pc_kinds(jacob_page(True)) == [] and [g["title"] for g in find(lost, "double")] == ["「Guest 8」要双份 chicken：名单上已经没有这个名字，也没有谁是双份"],
+          None, json.dumps(find(lost, "double"), ensure_ascii=False)[:400])
+    seats = pc_party("RH-20301101-0002", "2030-11-02T18:00:00+00:00", name="Seat Test", guests=[pc_guest("Guest 1", "chicken", "steak"), pc_guest("Guest 12", "chicken", "steak")],
+                     prep_note="Guest 12 双份鸡")
+    check("  and \"Guest 12\" is not Guest 1", [g["title"][:8] for g in find(seats, "double")] == ["Guest 12"], None, str([g["title"] for g in find(seats, "double")]))
+
+    # Finding the page: the booking id it was opened for, then phone / email.
+    reg = lambda a: "la_" + hashlib.sha256(a.lower().encode()).hexdigest()[:24]
+    tok = lambda t, data, exp="2099-01-01T00:00:00+00:00": {"token": t, "invoice_data": data, "expires_at": exp}
+    orders = [{"id": f"o{i}", "source_ref": ref, "customer_phone": phone, "customer_email": mail}
+              for i, (ref, phone, mail) in enumerate([("Ref-1", "+15555550188", "a@x.test"), ("ref-2", "+15555550188", "a@x.test"), ("ref-3", None, "c@x.test"), ("ref-4", None, None)], 1)]
+    db = fake_db({"orders": orders, "invoice_tokens": [
+        tok(reg("ref-1"), {"liveId": "lp_one"}), tok(reg("5555550188"), {"liveId": "lp_two"}), tok(reg("c@x.test"), {"liveId": "lp_old"}, "2020-01-01T00:00:00+00:00"),
+        tok("lp_one", {"state": {"guests": [1]}}), tok("lp_two", {"state": {"guests": [2]}}), tok("lp_old", {"state": {"guests": [3]}})]})
+    check("party page · found by the booking id (own), else by the customer's phone (not surely this party's); an expired registration is none",
+          party_check.load_pages([{"id": o["id"]} for o in orders], db) == {"o1": {"state": {"guests": [1]}, "own": True}, "o2": {"state": {"guests": [2]}, "own": False}},
+          None, str(party_check.load_pages([{"id": o["id"]} for o in orders], db)))
+
+    def broken(path: str):
+        raise RuntimeError("down")
+    unread = {**jacob_page(True), "page": {"unread": True}}
+    full = fake_db({"orders": [jacob()["order"]]})
+    part = party_check.load_parties([jacob()["order"]["id"]], lambda path: broken(path) if "invoice_tokens" in path or "source_ref" in path else full(path), lambda *a, **k: {}, None, texts=False)
+    check("  a page that could not be read is said - never 缺项：无",
+          [(g["severity"], g["kind"]) for g in party_check.gaps_of(unread)] == [("warn", "page_unread")] and part[0]["page"] == {"unread": True}, None, str(part[0].get("page")))
 
 
 def party_check_checks() -> None:
@@ -2629,6 +2741,7 @@ def main() -> int:
     email_checks()
     order_flow_checks()
     party_check_checks()
+    page_checks()
     chef_text_checks()
     dispatch_plan_checks()
     outsourced_checks()
